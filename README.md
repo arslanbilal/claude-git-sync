@@ -249,7 +249,7 @@ Claude's own prompt history still have it, so change that password too.
 
 ### Menu bar
 
-<p align="center"><img src="docs/screenshots/en/menu-bar.png" alt="The menu bar window" width="420"></p>
+<p align="center"><img src="docs/screenshots/en/menu-bar.png" alt="The menu bar window, opened from the Claude Git Sync icon in the macOS menu bar" width="760"></p>
 
 The status, your accounts and any notices are one click away, with **Check** and **Sync Now**. The icon is filled
 while syncing and shows an exclamation mark when something needs your attention.

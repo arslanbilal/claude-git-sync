@@ -253,7 +253,7 @@ eder; o parolayı da değiştirin.
 
 ### Menü çubuğu
 
-<p align="center"><img src="docs/screenshots/tr/menu-bar.png" alt="Menü çubuğu penceresi" width="420"></p>
+<p align="center"><img src="docs/screenshots/tr/menu-bar.png" alt="macOS menü çubuğundaki Claude Git Sync simgesinden açılan menü penceresi" width="760"></p>
 
 Durum, hesaplarınız ve uyarılar bir tık uzakta; **Kontrol et** ve **Eşitle** de burada. Simge eşitlerken dolar,
 ilgilenmeniz gereken bir şey olduğunda içinde ünlem çıkar.
