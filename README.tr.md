@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/screenshots/tr/main.png" alt="Claude Git Sync ana penceresi: her Claude Code oturumu bir satır, her Claude hesabı bir sütun" width="880">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tr/overview-dark.png">
+    <img src="docs/screenshots/tr/overview.png" alt="Her Mac'te aynı oturumlar: MacBook Air, Mac mini ve MacBook Pro tek bir gizli Git reposuna, yedeğinize bağlı. Yalnız yeni mesajlar gönderilir, her oturumun hesaplarını siz seçersiniz, bütün geçmiş reponuzda kalır." width="880">
+  </picture>
 </p>
 
 <h1 align="center">Claude Git Sync</h1>
@@ -20,6 +23,10 @@
 Claude Git Sync, Claude Code oturumlarınızı (Claude Desktop uygulamasında ve terminalde yaptığınız konuşmaları)
 kullandığınız her Mac'te aynı tutar; her oturumun hangi Claude hesabınızın listesinde görüneceğini de siz seçersiniz.
 Her şey size ait gizli bir Git reposu üzerinden gider; böylece repo, konuşma geçmişinizin eksiksiz bir yedeği olur.
+
+<p align="center">
+  <img src="docs/screenshots/tr/main.png" alt="Claude Git Sync ana penceresi: her Claude Code oturumu bir satır, her Claude hesabı bir sütun" width="880">
+</p>
 
 > **Resmî değildir.** Claude Git Sync bağımsız, açık kaynaklı bir projedir. Anthropic ile bağı yoktur, Anthropic
 > tarafından onaylanmamış ve desteklenmemektedir. "Claude", Anthropic'in ticari markasıdır.
@@ -54,6 +61,14 @@ Her şey size ait gizli bir Git reposu üzerinden gider; böylece repo, konuşma
 
 Uygulama bir Developer ID sertifikasıyla imzalanmış ve Apple'ın onayından geçmiştir (notarized); her uygulama gibi
 açılır.
+
+Ya da [Homebrew](https://brew.sh) ile kurun:
+
+```bash
+brew install --cask sefagurel/tap/claude-git-sync
+```
+
+Sonradan güncellemek için: `brew upgrade --cask claude-git-sync`.
 
 ### Gerekenler
 

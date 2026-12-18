@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/screenshots/en/main.png" alt="Claude Git Sync main window: every Claude Code session is a row, every Claude account is a column" width="880">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/en/overview-dark.png">
+    <img src="docs/screenshots/en/overview.png" alt="Every Mac in sync: MacBook Air, Mac mini and MacBook Pro connected to one private Git repo, your backup. Only new messages are sent, you choose the accounts for each session, your full history stays in your repo." width="880">
+  </picture>
 </p>
 
 <h1 align="center">Claude Git Sync</h1>
@@ -20,6 +23,10 @@
 Claude Git Sync keeps your Claude Code sessions (the conversations you have in the Claude Desktop app and in the terminal)
 identical on every Mac you use, and lets you choose which of your Claude accounts lists each session. Everything goes
 through a private Git repository that you own, so the repository is also a complete backup of your conversation history.
+
+<p align="center">
+  <img src="docs/screenshots/en/main.png" alt="Claude Git Sync main window: every Claude Code session is a row, every Claude account is a column" width="880">
+</p>
 
 > **Unofficial.** Claude Git Sync is an independent open-source project. It is not affiliated with, endorsed by or
 > supported by Anthropic. "Claude" is a trademark of Anthropic.
@@ -54,6 +61,14 @@ through a private Git repository that you own, so the repository is also a compl
 3. Open the app. It lives in the menu bar and also has a main window.
 
 The app is signed with a Developer ID certificate and notarized by Apple, so it opens like any other app.
+
+Or install it with [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask sefagurel/tap/claude-git-sync
+```
+
+`brew upgrade --cask claude-git-sync` updates it later.
 
 ### Requirements
 
