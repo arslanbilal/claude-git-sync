@@ -165,6 +165,12 @@ struct SettingsPage: View {
             option(say("Appearance", "Görünüm")) {
                 Segments(items: Theme.allCases.map { .init(value: $0, title: $0.title) }, selection: model.theme, height: 24, inset: 14) { model.theme = $0 }
             }
+            option(say("Open at login", "Girişte aç")) {
+                Toggle(say("Open at login", "Girişte aç"), isOn: Binding(get: { model.opensAtLogin }, set: { model.setOpensAtLogin($0) }))
+                    .toggleStyle(SwitchStyle())
+                    .help(say("Opens in the menu bar, without the window, when you log in to this Mac", "Bu Mac'e giriş yapınca pencere açmadan menü çubuğunda açılır"))
+                    .onAppear { model.lookAtLoginItem() }
+            }
         }
     }
 

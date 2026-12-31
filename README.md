@@ -244,7 +244,8 @@ Claude's own prompt history still have it, so change that password too.
 
 <p align="center"><img src="docs/screenshots/en/settings.png" alt="Settings: language, appearance, repository, accounts, Macs and troubleshooting" width="880"></p>
 
-- **General:** language (English or Türkçe) and appearance (System, Light, Dark).
+- **General:** language (English or Türkçe) and appearance (System, Light, Dark). **Open at login** starts the app in the
+  menu bar, without its window, when you log in to the Mac.
 - **Repository:** the connected repository, with a lock when it is private. **Change…** lists your repositories
   created by Claude Git Sync and takes any address.
 - **Accounts:** hide an account from the table, the filters and the menus. Nothing is deleted and it keeps syncing.

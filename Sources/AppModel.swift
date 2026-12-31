@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ServiceManagement
 
 enum RemoteLook: Equatable {
     case checking
@@ -119,6 +120,7 @@ final class AppModel: ObservableObject {
             UserDefaults.standard.set(theme.rawValue, forKey: Theme.key)
         }
     }
+    @Published var opensAtLogin = SMAppService.mainApp.status == .enabled
     @Published var sessionFilter = SessionFilter()
     @Published var sessionShelf = SessionShelf.all
     @Published var collapsedGroups: Set<String> = []
@@ -181,6 +183,27 @@ final class AppModel: ObservableObject {
             }
         }
         startUpdates()
+    }
+
+    /// The system keeps this setting, and it can also be changed in System Settings.
+    func lookAtLoginItem() {
+        guard !isSample else { return }
+        opensAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    func setOpensAtLogin(_ on: Bool) {
+        guard !isSample else { return }
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            Log.write(say("open at login: \(Log.describe(error))", "girişte açılma: \(Log.describe(error))"))
+            // A login item the user turned off in System Settings can only be turned on there; that isn't a failure to report.
+            if SMAppService.mainApp.status != .requiresApproval {
+                notice = say("Open at login couldn't be changed: \(error.localizedDescription)", "Girişte açılma değiştirilemedi: \(error.localizedDescription)")
+            }
+        }
+        if on, SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        lookAtLoginItem()
     }
 
     private func startUpdates() {

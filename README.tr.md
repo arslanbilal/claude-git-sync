@@ -248,7 +248,8 @@ eder; o parolayı da değiştirin.
 
 <p align="center"><img src="docs/screenshots/tr/settings.png" alt="Ayarlar: dil, görünüm, repo, hesaplar, Mac'ler ve sorun giderme" width="880"></p>
 
-- **Genel:** dil (English ya da Türkçe) ve görünüm (Sistem, Açık, Koyu).
+- **Genel:** dil (English ya da Türkçe) ve görünüm (Sistem, Açık, Koyu). **Girişte aç**, Mac'e giriş yaptığınızda uygulamayı
+  pencere açmadan menü çubuğunda başlatır.
 - **Repo:** bağlı repo; gizliyse kilit simgesiyle. **Değiştir…** Claude Git Sync'in açtığı repolarınızı listeler ve
   her adresi kabul eder.
 - **Hesaplar:** bir hesabı tablodan, filtrelerden ve menülerden gizleyin. Hiçbir şey silinmez, eşitlenmeye devam eder.
