@@ -1,5 +1,6 @@
 import base64
 import http.server
+import os
 import subprocess
 import sys
 import threading
@@ -246,6 +247,26 @@ def public(base, server):
     print("G6 girişsiz okunan (herkese açık) sunucu: bağlanmaz, eşitlemez, içine yazmaz: tamam")
 
 
+def over_ssh(base, closed, opened):
+    d = Mac(base, "MacD", "macd", "Mac-D")
+    d.write(d.transcript(d.key + "-Projects-demo", S2), lines("ssh", 8))
+    try:
+        for address in ("git@127.0.0.1:remote.git", "ssh://git@127.0.0.1:2222/remote.git"):
+            os.environ["CGS_SSH_SITE"] = f"http://127.0.0.1:{opened.server_address[1]}"
+            done = run(d, "inspect", address)
+            check("durum: open" in done.stdout and "herkese açık" in done.stdout, f"ssh adresindeki herkese açık repo tanınmalı: {done.stdout}{done.stderr}")
+            for command in (["sync", "--json"], ["init-repo"]):
+                done = run(d, *command, remote=address)
+                check(failed(done) and "herkese açık" in done.stderr, f"ssh adresindeki herkese açık repoya {command[0]} reddedilmeli: {done.returncode} {done.stderr[-300:]}")
+            os.environ["CGS_SSH_SITE"] = f"http://127.0.0.1:{closed.server_address[1]}"
+            refused = closed.refused
+            done = run(d, "inspect", address)
+            check("durum: open" not in done.stdout and closed.refused > refused, f"giriş isteyen repo herkese açık sayılmamalı: {done.stdout}{done.stderr}")
+    finally:
+        os.environ.pop("CGS_SSH_SITE", None)
+    print("G7 ssh adresi: aynı repo web'den girişsiz okunabiliyorsa reddedilir: tamam")
+
+
 def main():
     base = Path(sys.argv[1]).resolve()
     if base.exists() and any(base.iterdir()):
@@ -258,6 +279,7 @@ def main():
         addresses(Mac(base, "MacX", "macx", "Mac-X"))
         private(base, closed)
         public(base, opened)
+        over_ssh(base, closed, opened)
     finally:
         closed.shutdown()
         opened.shutdown()
