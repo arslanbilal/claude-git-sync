@@ -143,6 +143,8 @@ final class AppModel: ObservableObject {
     private var previewer: SyncEngine?
     private var updateTimer: Timer?
     private var sessionTimer: Timer?
+    private var sessionWatch: DispatchSourceFileSystemObject?
+    private var sessionFiles: Set<String> = []
     private var openSessions: Set<String> = []
     private var syncDue = false
     private var stagedUpdate: Updater.Staged?
@@ -205,17 +207,51 @@ final class AppModel: ObservableObject {
     private func followSessions() {
         sessionTimer?.invalidate()
         sessionTimer = nil
+        sessionWatch?.cancel()
+        sessionWatch = nil
         syncDue = false
         guard syncsByItself else { return }
         openSessions = LiveSessions.read(paths.liveSessions)
         let timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.syncIfDue() }
         timer.tolerance = 15
         sessionTimer = timer
+        watchSessions()
+    }
+
+    /// Claude removes a session's file when it closes; watching the folder also catches one that opens and closes between two looks.
+    private func watchSessions() {
+        guard sessionWatch == nil else { return }
+        let descriptor = open(paths.liveSessions.path, O_EVTONLY)
+        guard descriptor >= 0 else { return }
+        let watch = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .delete, .rename], queue: .main)
+        watch.setCancelHandler { close(descriptor) }
+        watch.setEventHandler { [weak self] in
+            guard let self, let watch = self.sessionWatch else { return }
+            if !watch.data.isDisjoint(with: [.delete, .rename]) {
+                watch.cancel()
+                self.sessionWatch = nil
+            }
+            let files = self.sessionFileNames
+            let closed = !self.sessionFiles.isSubset(of: files)
+            self.sessionFiles = files
+            guard closed else { return }
+            self.syncDue = true
+            // Claude may still be writing the end of the conversation.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.syncIfDue() }
+        }
+        sessionFiles = sessionFileNames
+        sessionWatch = watch
+        watch.resume()
+    }
+
+    private var sessionFileNames: Set<String> {
+        Set(FileOps.names(in: paths.liveSessions).filter { $0.hasSuffix(".json") })
     }
 
     /// Syncs once a session has closed. While something else is going on it stays due and is tried again at the next look.
-    // shortcut: a session that opens and closes between two looks is missed and goes with the next sync; watch the folder if that matters.
     private func syncIfDue() {
+        guard syncsByItself else { return }
+        watchSessions()
         let open = LiveSessions.read(paths.liveSessions)
         if !openSessions.isSubset(of: open) { syncDue = true }
         openSessions = open
