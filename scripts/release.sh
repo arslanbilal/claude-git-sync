@@ -9,9 +9,9 @@ INSTALL=0
 PACKAGE=0
 for word in "$@"; do
   case "$word" in
-    kur) INSTALL=1 ;;
+    install|kur) INSTALL=1 ;;
     dmg) PACKAGE=1 ;;
-    *) echo "Kullanım: scripts/release.sh [kur] [dmg]" >&2; exit 2 ;;
+    *) echo "Usage: scripts/release.sh [install] [dmg]" >&2; exit 2 ;;
   esac
 done
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/claude-git-sync-release.XXXXXX")"
@@ -20,7 +20,7 @@ START=$(date +%s)
 
 "$ROOT/build.sh" | tail -1
 
-echo "Denemeler aynı anda çalışıyor (iki Mac, uç durumlar, başka sunucu$([ $PACKAGE = 1 ] && echo ', DMG'))…"
+echo "Running the test suites at once (two Macs, edge cases, other hosts$([ $PACKAGE = 1 ] && echo ', DMG'))…"
 CGS_BINARY="$BIN" python3 -I "$ROOT/scripts/trials/two_macs.py" "$WORK/iki" > "$WORK/iki.log" 2>&1 &
 TWO=$!
 CGS_BINARY="$BIN" python3 -I "$ROOT/scripts/trials/edge_cases.py" "$WORK/uc" > "$WORK/uc.log" 2>&1 &
@@ -41,7 +41,7 @@ tail -1 "$WORK/iki.log"
 tail -1 "$WORK/uc.log"
 tail -1 "$WORK/baska.log"
 if [ $FAILED = 1 ]; then
-  echo "Denemeler ya da DMG tutmadı; hiçbir şey kurulmadı." >&2
+  echo "The tests or the DMG failed; nothing was installed." >&2
   grep -h -A 6 "TUTMADI\|Traceback" "$WORK"/*.log | head -60 >&2
   exit 1
 fi
@@ -57,7 +57,7 @@ handle = open(os.path.expanduser("~/.local/share/claude-git-sync/lock"), "a")
 try:
     fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
 except BlockingIOError:
-    sys.exit("Eşitleme sürüyor; kurulmadı")
+    sys.exit("A sync is running; not installed")
 if running():
     subprocess.run(["osascript", "-e", 'quit app id "com.sefagurel.claude-git-sync"'], check=False)
     for _ in range(100):
@@ -65,7 +65,7 @@ if running():
             break
         time.sleep(0.1)
     if running():
-        sys.exit(f"Eski uygulama kapanmadı; kurulmadı: {running()}")
+        sys.exit(f"The old app didn't quit; not installed: {running()}")
 shutil.rmtree(target, ignore_errors=True)
 subprocess.run(["ditto", source, target], check=True)
 fcntl.flock(handle, fcntl.LOCK_UN)
@@ -76,7 +76,7 @@ for _ in range(50):
         break
     time.sleep(0.1)
 same = subprocess.run(["cmp", "-s", source + "/Contents/MacOS/ClaudeGitSync", binary]).returncode == 0
-print(f"Kuruldu ve açıldı (süreç {running()}), dosya derlemeyle {'aynı' if same else 'FARKLI'}")
+print(f"Installed and opened (process {running()}), the file {'matches' if same else 'DOES NOT MATCH'} the build")
 sys.exit(0 if same and running() else 1)
 PY
   INSTALLER=$!
@@ -88,13 +88,13 @@ if [ $PACKAGE = 1 ]; then
   mkdir -p "$WORK/bak"
   hdiutil attach -quiet -readonly -nobrowse -mountpoint "$WORK/bak" "$DMG"
   if cmp -s "$WORK/bak/Claude Git Sync.app/Contents/MacOS/ClaudeGitSync" "$BIN"; then
-    echo "DMG hazır ve doğrulandı: $DMG ($(du -h "$DMG" | cut -f1))"
+    echo "DMG ready and verified: $DMG ($(du -h "$DMG" | cut -f1))"
   else
-    echo "DMG'deki uygulama derlemeyle aynı değil" >&2
+    echo "The app in the DMG doesn't match the build" >&2
     FAILED=1
   fi
   hdiutil detach -quiet "$WORK/bak"
 fi
 [ -n "$INSTALLER" ] && { wait $INSTALLER || FAILED=1; }
-echo "Bitti: $(( $(date +%s) - START )) sn"
+echo "Done: $(( $(date +%s) - START )) s"
 exit $FAILED
