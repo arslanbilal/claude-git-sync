@@ -368,8 +368,8 @@ Uygulamanın betikler ve sorun giderme için bir komut satırı kipi vardır:
 | `repos`, `inspect <repo>`, `set-remote <repo>`, `create-repo <repo>` | Repoları listeler, inceler, bağlar ya da oluşturur |
 | `update [install]` | GitHub'da yeni sürüm var mı bakar; varsa indirip imzasını denetler (`install`: uygulamanın yerine de kurar) |
 
-Komut satırı varsayılan olarak Türkçe yazar; komutun başına `CGS_LANG=en` eklerseniz hatalar ve eşitleme adımları
-İngilizce olur.
+Komut satırı varsayılan olarak Türkçe yazar; komutun başına `CGS_LANG=en` eklerseniz eşitleme adımları ve hataların
+çoğu İngilizce olur.
 
 ## Kaynaktan derleme
 

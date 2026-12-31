@@ -364,8 +364,8 @@ The app has a command line mode for scripting and troubleshooting:
 | `repos`, `inspect <repo>`, `set-remote <repo>`, `create-repo <repo>` | List, inspect, connect or create repositories |
 | `update [install]` | Look for a new release, download it and check its signature (`install`: also put it in place of the app) |
 
-The command line speaks Turkish by default; with `CGS_LANG=en` in front of a command, errors and sync steps are in
-English.
+The command line speaks Turkish by default; with `CGS_LANG=en` in front of a command, sync steps and most errors
+are in English.
 
 ## Build from source
 
