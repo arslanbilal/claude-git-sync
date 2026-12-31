@@ -644,14 +644,15 @@ final class SyncEngine {
         let purgedPath = { (path: String) -> Bool in
             Purger.isMarker(path) || (self.layout.session(of: path).map(purgedTranscripts.contains) ?? false)
         }
-        let purgedRecord = { (path: String) -> Bool in
-            if let identity = RecordSync.identity(path) { return purgedSessions.contains("local_" + identity.session) }
-            if let record = RecordSync.marked(path), let identity = RecordSync.identity(record) { return purgedSessions.contains("local_" + identity.session) }
-            if let session = OriginSync.session(of: path) { return purgedSessions.contains(session) }
-            if let session = PinSync.session(of: path) { return purgedSessions.contains("local_" + session) }
-            if let session = SessionMarks.session(of: path) { return purgedSessions.contains("local_" + session) }
-            return false
+        let recordSession = { (path: String) -> String? in
+            if let identity = RecordSync.identity(path) { return "local_" + identity.session }
+            if let record = RecordSync.marked(path), let identity = RecordSync.identity(record) { return "local_" + identity.session }
+            if let session = OriginSync.session(of: path) { return session }
+            return (PinSync.session(of: path) ?? SessionMarks.session(of: path)).map { "local_" + $0 }
         }
+        let purgedRecord = { (path: String) -> Bool in recordSession(path).map(purgedSessions.contains) ?? false }
+        let kept = try KeptHere(paths: paths).ids(local: scan.files, remote: remote, records: prep.contents)
+        let keptPath = { (path: String) -> Bool in (self.layout.session(of: path) ?? recordSession(path)).map(kept.contains) ?? false }
         if !options.dryRun && (!purgedTranscripts.isEmpty || !purgedSessions.isEmpty) {
             let holder = RecordContext(claudeRunning: options.claudeRunning ?? ClaudeApp.isRunning, openAccount: AccountDirectory.openAccount(paths),
                                        blocked: [], localAhead: [], remoteAhead: [])
@@ -680,8 +681,11 @@ final class SyncEngine {
             Log.write(say("rewound message: \(cutting.cut) transcripts cut on this Mac · \(cutting.waiting) transcripts waiting because the session is open · \(cutting.uploads.count) changes for GitHub", "geri sarılan mesaj: \(cutting.cut) döküm bu Mac'te kesildi · \(cutting.waiting) döküm oturum açık olduğu için bekliyor · GitHub'a \(cutting.uploads.count) değişiklik"))
         }
         let planner = Planner(layout: layout, forced: forced, halted: { [stopper] in stopper.isStopped })
-        var plan = planner.plan(local: scan.files.filter { !purgedPath($0.key) && !cutting.held.contains($0.key) },
-                                remote: remote.filter { !layout.isRecord($0.key) && !purgedPath($0.key) && !cutting.held.contains($0.key) }, index: index, live: live)
+        let left = { (path: String) -> Bool in purgedPath(path) || keptPath(path) || cutting.held.contains(path) }
+        var plan = planner.plan(local: scan.files.filter { !left($0.key) },
+                                remote: remote.filter { !layout.isRecord($0.key) && !left($0.key) }, index: index, live: live)
+        plan.forgotten.removeAll(where: keptPath)
+        if !kept.isEmpty { Log.write(say("kept on this Mac: \(kept.count) ids left out of the sync", "bu Mac'te kalan: \(kept.count) kimlik eşitlemeye alınmadı")) }
         try stopper.check()
         let planned = plan.downloads.count + plan.diverged.count
         let sleeping = Set((plan.downloads.map(\.path) + plan.diverged.map(\.path)).compactMap { layout.session(of: $0) }.filter { standing.dormant.contains($0) })
@@ -745,7 +749,7 @@ final class SyncEngine {
             plan.uploads.forEach { note(&report, $0.path, sent: $0.bytes) }
             plan.downloads.forEach { note(&report, $0.path, received: $0.bytes) }
             preview = makePreview(plan, remote: remote, prep: prep, sleeping: sleeping, verdicts: verdicts, busy: LiveSessions.busy(paths.liveSessions),
-                                  purged: purgedTranscripts, skip: purgedRecord)
+                                  purged: purgedTranscripts, skip: { purgedRecord($0) || keptPath($0) })
             if var made = preview {
                 let seen = OriginSync.firstHosts(remote)
                 for (path, parts) in remote {
@@ -811,10 +815,12 @@ final class SyncEngine {
         try stopper.check()
         enter(.records)
         let forkedBefore = report.recordsForked
-        uploads += try records.run(remote: remote.filter { layout.isRecord($0.key) && !purgedRecord($0.key) }, prep: prep, index: &index, report: &report,
-                                   context: context, skip: purgedSessions)
+        let keptEntries = index.files.filter { keptPath($0.key) }
+        uploads += try records.run(remote: remote.filter { layout.isRecord($0.key) && !purgedRecord($0.key) && !keptPath($0.key) }, prep: prep, index: &index,
+                                   report: &report, context: context, skip: purgedSessions.union(kept))
+        index.files.merge(keptEntries) { $1 }
         if report.recordsForked > forkedBefore { again = true }
-        let pinning = PinSync(paths: paths, layout: layout).run(remote: remote, index: index, report: &report, context: context, skip: purgedSessions)
+        let pinning = PinSync(paths: paths, layout: layout).run(remote: remote, index: index, report: &report, context: context, skip: purgedSessions.union(kept))
         uploads += pinning.uploads
         var pinned = PinSync.states(remote)
         pinning.wanted.forEach { pinned[$0.key] = $0.value }
@@ -826,11 +832,11 @@ final class SyncEngine {
             index.pinOrder = PinOrderMemory(shared: earlier?.shared ?? [], local: earlier?.local ?? made.local,
                                             oid: earlier?.oid, unsent: made.unsent)
         }
-        uploads += try OriginSync(paths: paths, layout: layout).run(remote: remote, git: git, host: options.host, skip: purgedSessions)
+        uploads += try OriginSync(paths: paths, layout: layout).run(remote: remote, git: git, host: options.host, skip: purgedSessions).filter { !keptPath($0.path) }
         uploads += cutting.uploads
         uploads += try VersionSync(paths: paths, layout: layout).run(remote: remote, git: git, host: options.host)
         uploads += try HiddenAccounts(paths: paths).run(remote: remote, git: git, layout: layout)
-        uploads += SessionMarks(paths: paths, layout: layout).run(remote: remote, host: options.host, skip: purgedSessions)
+        uploads += SessionMarks(paths: paths, layout: layout).run(remote: remote, host: options.host, skip: purgedSessions.union(kept))
         for request in requests {
             for id in request.ids where remote[Purger.markerPath(id, request.scope)] == nil {
                 let data = Purger.content(request, id: id, host: options.host)

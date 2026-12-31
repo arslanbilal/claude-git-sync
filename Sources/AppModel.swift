@@ -58,6 +58,7 @@ final class AppModel: ObservableObject {
     @Published var searching = false
     @Published var searchProblem: String?
     @Published var rows: [SessionRow] = []
+    @Published var keptMarks: Set<String> = []
     @Published var heldAccount: String?
     @Published var arrivedAt = UserDefaults.standard.object(forKey: "arrivedAt") as? Date {
         didSet {
@@ -583,9 +584,12 @@ final class AppModel: ObservableObject {
             }
             var rows = Assigner(paths: paths, adopts: false).rows(incoming: incoming, origins: comingOrigins, hosts: comingHosts)
             SessionSizes.attach(&rows, paths)
+            let marks = (try? KeptHere(paths: paths).marks()) ?? []
+            KeptHere(paths: paths).attach(&rows, marks)
             let open = AccountDirectory.openAccount(paths)
             DispatchQueue.main.async {
                 self.rows = rows
+                self.keptMarks = marks
                 self.heldAccount = open
                 self.rowsLoaded = true
                 if !self.pending.isEmpty {
@@ -654,6 +658,16 @@ final class AppModel: ObservableObject {
         sessionFilter.originAccounts.remove(account.id)
         refreshAccounts()
         loadRows()
+    }
+
+    func keep(_ names: Set<String>, _ kept: Bool) {
+        guard busy == nil, progress == nil, !isSample else { return }
+        do {
+            try KeptHere(paths: paths).set(names, kept: kept)
+        } catch {
+            assignProblem = error.localizedDescription
+        }
+        check()
     }
 
     func cut(_ rewind: Rewind, title: String) {

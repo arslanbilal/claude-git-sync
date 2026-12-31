@@ -22,6 +22,7 @@ enum CommandLineInterface {
           contained       Bütün mesajları üst oturumunda da olan oturumları bul ve yaz
           context O       O oturumunun context doluluğunu yaz: token, modelin sınırı, yüzde, sıkıştırma sayısı
           hide H on|off   H hesabını uygulamanın listelerinde gizle ya da yeniden göster; hiçbir şey silinmez
+          keep O|K on|off    O oturumunu ya da K klasöründekileri yalnız bu Mac'te tut: ne gönderilir ne indirilir; repodaki silinmez
           move D O…       O oturumlarını D durumuna (active, archived, deleted) gönder; silinmiş olan önce geri getirilir
           holding O…      O oturumunun bütün mesajlarını içeren başka oturum var mı, yalnız onda kalan kaç yan dosya var
           rewinds O       O oturumunun geri sarmalarını ve silinebilecek mesaj sayısını yaz (metni yazmaz)
@@ -190,7 +191,8 @@ enum CommandLineInterface {
                 try IconMaker.write(to: URL(fileURLWithPath: target))
                 return 0
             case "sessions":
-                let rows = Assigner(paths: paths).rows()
+                var rows = Assigner(paths: paths).rows()
+                KeptHere(paths: paths).attach(&rows, try KeptHere(paths: paths).marks())
                 if json {
                     let encoder = JSONEncoder()
                     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -451,6 +453,22 @@ enum CommandLineInterface {
                 }
                 HiddenAccounts(paths: paths).set(positional[0], hidden: positional[1] == "on")
                 print(positional[1] == "on" ? "Hesap gizlendi" : "Hesap yeniden gösteriliyor")
+                return 0
+            case "keep":
+                guard positional.count == 2, ["on", "off"].contains(positional[1]) else {
+                    print(usage)
+                    return 2
+                }
+                var names: Set<String> = [positional[0]]
+                if !positional[0].hasPrefix("/") {
+                    guard let row = Assigner(paths: paths).rows().first(where: { KeptHere.names($0).contains(positional[0]) }) else {
+                        print("Oturum bulunamadı")
+                        return 1
+                    }
+                    names = KeptHere.names(row)
+                }
+                try KeptHere(paths: paths).set(names, kept: positional[1] == "on")
+                print(positional[1] == "on" ? "Yalnız bu Mac'te kalacak" : "Yeniden eşitlenecek")
                 return 0
             case "accounts":
                 for account in AccountDirectory.list(paths, detect: true) {

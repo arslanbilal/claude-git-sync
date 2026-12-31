@@ -2215,11 +2215,69 @@ def fork_parent(base):
     print("E55 başlatanı silinmiş çatal, Claude'daki gibi çatallandığı oturumun altında görünür: tamam")
 
 
+def kept_here(base):
+    a, b = fresh(base, "MacA", "MacB")
+    family(a)
+    a.sync()
+    b.sync()
+    a.cli("keep", S3, "on")
+    rows = a.rows()
+    check(rows[S3]["keptHere"] and rows[S2]["keptHere"] and not rows[S1]["keptHere"], f"tutulan oturumun alt oturumu da tutulmalı: {rows}")
+    before = tree(base)
+    a.append(a.transcript(demo(a), S2), lines("a-gizli", 2, day=2))
+    a.rewrite(U3, title="Gizli ad", lastActivityAt=900)
+    start(a, S1, U1, title="Başka yeni", lastActivityAt=900)
+    b.append(b.transcript(demo(b), S3), lines("b-yeni", 2, day=2))
+    b.sync()
+    here = a.transcript(demo(a), S3).read_bytes()
+    a.sync()
+    names = tree(base)
+    kept = lambda listing: sorted(n for n in listing if any(x in n for x in (S2, U2, U3)))
+    check(kept(names) == kept(before), f"tutulan oturumdan hiçbir şey gitmemeli, repodaki de silinmemeli: {set(kept(names)) ^ set(kept(before))}")
+    check(a.transcript(demo(a), S3).read_bytes() == here, "tutulan oturuma öteki Mac'ten bir şey inmemeli")
+    b.sync()
+    check(b.read_record(U1)["title"] == "Başka yeni" and b.read_record(U3)["title"] == "Üst", "öteki oturumlar eşitlenmeye devam etmeli")
+
+    folder = a.home + "/Projects/gizli"
+    a.cli("keep", folder, "on")
+    a.write(a.transcript(demo(a).replace("demo", "gizli"), S4), lines("k", 3))
+    a.record(U4, cliSessionId=S4, cwd=folder, title="Klasörde", titleSource="auto", lastActivityAt=100, completedTurns=1)
+    talk = lambda cwd: lines("t", 3).replace(b'"cwd":"/w"', f'"cwd":"{cwd}"'.encode())
+    a.write(a.transcript(demo(a).replace("demo", "gizli"), S5), talk(folder))
+    a.write(a.transcript(demo(a).replace("demo", "gizli-alt"), S6), talk(folder + "/alt"))
+    other = S6[:-1] + "7"
+    a.write(a.transcript(demo(a).replace("demo", "gizli-komsu"), other), talk(folder + "-komsu"))
+    report = a.sync()
+    names = tree(base)
+    check(not [n for n in names if any(x in n for x in (S4, S5, S6, U4))], "tutulan klasördeki yeni oturumlar, terminaldekiler ve alt klasördekiler de gitmemeli")
+    check(any(other in n for n in names), "adı benzeyen komşu klasör eşitlenmeli")
+    check(report["uploadedFiles"] == 1, f"yalnız komşu klasörün dökümü gitmeli: {report['uploadedFiles']}")
+
+    marks = a.state / "kept-here.json"
+    saved = marks.read_bytes()
+    marks.write_bytes(b"{bozuk")
+    done = run(a, "sync", "--json")
+    check(done.returncode != 0 and "okunamadı" in done.stderr, f"liste okunamıyorsa eşitleme durmalı: {done.returncode} {done.stdout[-300:]}{done.stderr[-300:]}")
+    check(tree(base) == names, "liste okunamıyorken hiçbir şey gitmemeli")
+    marks.write_bytes(saved)
+
+    a.cli("keep", S3, "off")
+    a.cli("keep", folder, "off")
+    a.sync()
+    b.sync()
+    names = tree(base)
+    check(all(any(x in n for n in names) for x in (S4, S5, S6, U4)), "geri alınınca klasördekiler gitmeli")
+    check(a.transcript(demo(a), S3).read_bytes() == b.transcript(demo(b), S3).read_bytes() != here, "geri alınınca öteki Mac'in mesajları inmeli")
+    check(a.transcript(demo(a), S2).read_bytes() == b.transcript(demo(b), S2).read_bytes() and b.read_record(U3)["title"] == "Gizli ad", "geri alınınca buradaki yenilikler gitmeli")
+    quiet(a, b)
+    print("E56 bu Mac'te tutulan oturum ve klasör: ne gider ne iner, repodaki kalır, geri alınınca kaldığı yerden sürer: tamam")
+
+
 SCENARIOS = [recreated, foreign, detached, cleared, deleted_then_added, new_mac, case_variant, addresses,
              recreated_other_first, lost_index, branches, readme_only, rewritten, conversation_accounts,
              held_twice, restored_copy, lost_base, archive_group, two_organizations, later_wins,
              kept_on_cleared, unrelated, fields_with_progress, look, old_report, stopped, flaky_push, aliased, preview, linked, missing_folders, unknown_origin, archive_from_app, purge_disk, purge_all,
-             short_side, no_transcript, whole_session, closed_ahead, pinned, quiet_lines, session_marks, live_fork, purge_unseen, pin_order, rewound, versions, family_pin, contained, context_use, archived_section, many_moves, many_purged, hidden_account, fork_parent]
+             short_side, no_transcript, whole_session, closed_ahead, pinned, quiet_lines, session_marks, live_fork, purge_unseen, pin_order, rewound, versions, family_pin, contained, context_use, archived_section, many_moves, many_purged, hidden_account, fork_parent, kept_here]
 
 
 def main():
