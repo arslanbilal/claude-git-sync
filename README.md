@@ -364,7 +364,8 @@ The app has a command line mode for scripting and troubleshooting:
 | `repos`, `inspect <repo>`, `set-remote <repo>`, `create-repo <repo>` | List, inspect, connect or create repositories |
 | `update [install]` | Look for a new release, download it and check its signature (`install`: also put it in place of the app) |
 
-The command line speaks Turkish by default; put `CGS_LANG=en` in front of a command for English messages.
+The command line speaks the language chosen in the app; put `CGS_LANG=en` or `CGS_LANG=tr` in front of a command to
+change it for that command.
 
 ## Build from source
 
@@ -400,7 +401,7 @@ secrets of that environment. Installed apps pick up a new release on their own w
 ### Tests
 
 - `python3 -I scripts/trials/two_macs.py <empty folder>`: four simulated Macs and a local repository, 393 checks.
-- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 55 edge cases running in parallel, 1,342 checks.
+- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 56 edge cases running in parallel, 1,349 checks.
 - `python3 -I scripts/trials/other_host.py <empty folder>`: non-GitHub servers over real HTTP Git, 54 checks.
 - `scripts/trials/pencere/`: draws the window off-screen and takes screenshots; the pictures in this README come
   from it.
@@ -411,9 +412,6 @@ Set `CGS_BINARY` to the app binary to test a specific build (`scripts/release.sh
 
 - Claude Git Sync reads and writes files that Claude Desktop and Claude Code use internally. They are not a public
   API, so a Claude update may change them. Your repository keeps every version, but use the app with that in mind.
-- A few texts written into your data are in Turkish whatever the interface language: the suffix added to forked
-  session titles ("… (Mac-mini çatalı)", meaning "Mac-mini's fork"), the README placed in your sync repository and
-  commit messages. The command line's help text is also in Turkish.
 - The app works with one repository at a time.
 - Writing to the account Claude is signed in to, and switching accounts, need Claude to quit and reopen; the app
   does this for you when you ask.

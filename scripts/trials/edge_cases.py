@@ -2215,11 +2215,30 @@ def fork_parent(base):
     print("E55 başlatanı silinmiş çatal, Claude'daki gibi çatallandığı oturumun altında görünür: tamam")
 
 
+
+def english(base):
+    os.environ["CGS_LANG"] = "en"
+    turkish = lambda text: sorted(set(text) & set("çğışöüÇĞİŞÖÜ"))
+    a, b = fresh(base, "MacA", "MacB")
+    shown = subprocess.run([str(BINARY), "--cli"], capture_output=True, text=True).stdout
+    check(shown.startswith("Usage:") and not turkish(shown), f"yardım metni İngilizce olmalı: {turkish(shown)}")
+    start(a, S1, U1, title="Plan")
+    a.sync()
+    b.sync()
+    a.append(a.transcript(demo(a), S1), lines("alfa", 3, day=9))
+    b.append(b.transcript(demo(b), S1), lines("beta", 3, day=5))
+    a.sync()
+    done = run(b, "sync")
+    check(done.returncode == 0 and not turkish(done.stdout + done.stderr), f"eşitleme çıktısında Türkçe kalmamalı: {done.stdout} {done.stderr}")
+    check(f"Plan ({b.host} fork)" in done.stdout, f"çatalın adı İngilizce olmalı: {done.stdout}")
+    print("E56 İngilizce seçiliyken komut satırı ve çatalın adı İngilizce: tamam")
+
+
 SCENARIOS = [recreated, foreign, detached, cleared, deleted_then_added, new_mac, case_variant, addresses,
              recreated_other_first, lost_index, branches, readme_only, rewritten, conversation_accounts,
              held_twice, restored_copy, lost_base, archive_group, two_organizations, later_wins,
              kept_on_cleared, unrelated, fields_with_progress, look, old_report, stopped, flaky_push, aliased, preview, linked, missing_folders, unknown_origin, archive_from_app, purge_disk, purge_all,
-             short_side, no_transcript, whole_session, closed_ahead, pinned, quiet_lines, session_marks, live_fork, purge_unseen, pin_order, rewound, versions, family_pin, contained, context_use, archived_section, many_moves, many_purged, hidden_account, fork_parent]
+             short_side, no_transcript, whole_session, closed_ahead, pinned, quiet_lines, session_marks, live_fork, purge_unseen, pin_order, rewound, versions, family_pin, contained, context_use, archived_section, many_moves, many_purged, hidden_account, fork_parent, english]
 
 
 def main():
