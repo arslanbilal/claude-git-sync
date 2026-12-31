@@ -2231,6 +2231,8 @@ def english(base):
     done = run(b, "sync")
     check(done.returncode == 0 and not turkish(done.stdout + done.stderr), f"eşitleme çıktısında Türkçe kalmamalı: {done.stdout} {done.stderr}")
     check(f"Plan ({b.host} fork)" in done.stdout, f"çatalın adı İngilizce olmalı: {done.stdout}")
+    done = run(b, "accounts")
+    check(done.returncode == 0 and "2 sessions" in done.stdout and "oturum" not in done.stdout, f"hesap listesi İngilizce olmalı: {done.stdout} {done.stderr}")
     print("E56 İngilizce seçiliyken komut satırı ve çatalın adı İngilizce: tamam")
 
 

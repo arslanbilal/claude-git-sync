@@ -497,7 +497,7 @@ enum CommandLineInterface {
             case "accounts":
                 for account in AccountDirectory.list(paths, detect: true) {
                     let marks = [account.isOpen ? say("open", "açık") : nil, account.canSwitch ? say("sign-in saved", "girişi saklı") : nil, account.hidden ? say("hidden", "gizli") : nil].compactMap { $0 }.joined(separator: ", ")
-                    print("\(account.id.prefix(8))  \(account.email ?? say("no email found", "e-posta bulunamadı"))  \(account.sessions) oturum  \(marks)")
+                    print("\(account.id.prefix(8))  \(account.email ?? say("no email found", "e-posta bulunamadı"))  \(Texts.sessions(account.sessions))  \(marks)")
                 }
                 return 0
             case "set-remote", "create-repo":
