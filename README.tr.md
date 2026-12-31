@@ -324,6 +324,9 @@ projects/_home-Projects-storefront/<oturum>.jsonl/000002-734003-Mac-mini
 
 ### Güvenlik
 
+- Bir şey gönderilmeden önce yeni mesaj ve dosyalarda bilinen servislerin erişim anahtarları (GitHub, GitLab, Anthropic,
+  OpenAI, Stripe, AWS, Slack, npm) ve özel anahtarlar aranır. İçinde bunlardan biri olan oturum, siz **Yine de gönder**'e
+  basana kadar bu Mac'te kalır; ötekiler her zamanki gibi eşitlenir. Bu, bilinen biçimleri yakalar, her parolayı değil.
 - Herkese açık repolar kabul edilmez. GitHub'da reponun gizli olduğuna bakılır; başka sunucularda reponun giriş
   yapmadan okunamadığına bakılır.
 - Repo bir yedektir: her eşitleme yeni bir commit ekler, zorla gönderme yapılmaz ve ondan hiçbir şey kendiliğinden
@@ -406,7 +409,7 @@ olarak saklar. Kurulu uygulamalar yeni sürümü birkaç dakika içinde kendili�
 ### Denemeler
 
 - `python3 -I scripts/trials/two_macs.py <boş klasör>`: dört sahte Mac ve yerel bir repo, 393 denetim.
-- `python3 -I scripts/trials/edge_cases.py <boş klasör>`: aynı anda çalışan 55 uç durum, 1.342 denetim.
+- `python3 -I scripts/trials/edge_cases.py <boş klasör>`: aynı anda çalışan 56 uç durum, 1.374 denetim.
 - `python3 -I scripts/trials/other_host.py <boş klasör>`: gerçek HTTP Git üzerinden GitHub dışı sunucular, 54 denetim.
 - `scripts/trials/pencere/`: pencereyi ekran dışında çizer ve görüntü alır; bu README'deki görüntüler oradan gelir.
 

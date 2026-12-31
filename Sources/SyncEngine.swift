@@ -147,6 +147,7 @@ struct SyncReport: Codable {
     var conflicts: [String] = []
     var live: [String] = []
     var problems: [String] = []
+    var secrets: [SecretHold] = []
     var needsRestart = false
     var sent: [String: Int64] = [:]
     var received: [String: Int64] = [:]
@@ -571,6 +572,7 @@ final class SyncEngine {
         report.recordsShared = 0
         report.removalsWaiting = 0
         report.cutsWaiting = 0
+        report.secrets = []
         enter(.reading)
         var tip = try git.fetchTip()
         if options.dryRun {
@@ -831,6 +833,7 @@ final class SyncEngine {
         uploads += try VersionSync(paths: paths, layout: layout).run(remote: remote, git: git, host: options.host)
         uploads += try HiddenAccounts(paths: paths).run(remote: remote, git: git, layout: layout)
         uploads += SessionMarks(paths: paths, layout: layout).run(remote: remote, host: options.host, skip: purgedSessions)
+        try holdSecrets(&uploads, except: Set(cutting.uploads.map(\.path)), &report)
         for request in requests {
             for id in request.ids where remote[Purger.markerPath(id, request.scope)] == nil {
                 let data = Purger.content(request, id: id, host: options.host)
@@ -865,6 +868,51 @@ final class SyncEngine {
             index.pinOrder = settledOrder
         }
         return pushed && !again
+    }
+
+    /// Drops everything about to be pushed for a session whose new content holds an access token the user hasn't allowed.
+    private func holdSecrets(_ uploads: inout [Upload], except: Set<String>, _ report: inout SyncReport) throws {
+        let owners = { [layout] (upload: Upload) -> [String] in
+            guard !except.contains(upload.path) else { return [] }
+            if let session = layout.session(of: upload.path) { return [session] }
+            guard RecordSync.identity(upload.path) != nil, let object = upload.data.flatMap(RecordRules.decode) else { return [] }
+            return RecordRules.transcripts(object)
+        }
+        let allowed = AllowedSecrets(paths: paths).marks()
+        var held: [String: Set<Secrets.Finding>] = [:]
+        var unread = Set<String>()
+        for upload in uploads {
+            let ids = owners(upload)
+            guard !ids.isEmpty else { continue }
+            try stopper.check()
+            do {
+                let found = try Secrets.find(upload).filter { !allowed.contains($0.mark) }
+                if !found.isEmpty { ids.forEach { held[$0, default: []].formUnion(found) } }
+            } catch {
+                unread.insert(upload.path)
+                report.problems.append(say("\(upload.path): changed while being read; it will be pushed in the next sync", "\(upload.path): okunurken değişti, sonraki eşitlemede gönderilecek"))
+            }
+        }
+        guard !held.isEmpty || !unread.isEmpty else { return }
+        let before = uploads.reduce(Int64(0)) { $0 + $1.bytes }
+        uploads.removeAll { unread.contains($0.path) || !Set(owners($0)).isDisjoint(with: held.keys) }
+        let dropped = before - uploads.reduce(Int64(0)) { $0 + $1.bytes }
+        update { $0.uploadTotal = max($0.uploadDone, $0.uploadTotal - dropped) }
+        var titles: [String: String] = [:]
+        var lead: [String: String] = [:]
+        for record in RecordSync(paths: paths, layout: layout).load().values {
+            let ids = RecordRules.transcripts(record.object)
+            for id in ids {
+                lead[id] = ids[0]
+                titles[id] = record.object["title"] as? String
+            }
+        }
+        for (session, ids) in Dictionary(grouping: held.keys, by: { lead[$0] ?? $0 }).sorted(by: { $0.key < $1.key }) {
+            let found = ids.reduce(into: Set<Secrets.Finding>()) { $0.formUnion(held[$1] ?? []) }
+            let hold = SecretHold(session: session, title: titles[session] ?? String(session.prefix(8)), kinds: Set(found.map(\.kind)).sorted(), marks: found.map(\.mark).sorted())
+            report.secrets.append(hold)
+            Log.write(say("not pushed, holds an access token: \(session) · \(hold.kinds.joined(separator: ", "))", "gönderilmedi, içinde erişim anahtarı var: \(session) · \(hold.kinds.joined(separator: ", "))"))
+        }
     }
 
     private func transfer(_ downloads: [Download], _ git: GitStore, trash: URL, saved: () throws -> Void = {},

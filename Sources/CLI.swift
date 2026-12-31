@@ -21,6 +21,7 @@ enum CommandLineInterface {
                              Oturum bu Mac'te yoksa (yalnız GitHub'da) döküm ve oturum kimlikleri birlikte yazılır: purge D local_O all
           contained       Bütün mesajları üst oturumunda da olan oturumları bul ve yaz
           context O       O oturumunun context doluluğunu yaz: token, modelin sınırı, yüzde, sıkıştırma sayısı
+          allow-secrets O İçinde erişim anahtarı bulunduğu için gönderilmeyen O oturumunu yine de göndermeye izin ver
           hide H on|off   H hesabını uygulamanın listelerinde gizle ya da yeniden göster; hiçbir şey silinmez
           move D O…       O oturumlarını D durumuna (active, archived, deleted) gönder; silinmiş olan önce geri getirilir
           holding O…      O oturumunun bütün mesajlarını içeren başka oturum var mı, yalnız onda kalan kaç yan dosya var
@@ -104,7 +105,7 @@ enum CommandLineInterface {
                 }
                 let report = try engine.run()
                 print(json ? encoded(report) : describe(report))
-                return report.problems.isEmpty ? 0 : 1
+                return report.problems.isEmpty && report.secrets.isEmpty ? 0 : 1
             case "window-id":
                 guard let pid = positional.first.flatMap({ Int($0) }) else {
                     print(usage)
@@ -452,6 +453,15 @@ enum CommandLineInterface {
                 HiddenAccounts(paths: paths).set(positional[0], hidden: positional[1] == "on")
                 print(positional[1] == "on" ? "Hesap gizlendi" : "Hesap yeniden gösteriliyor")
                 return 0
+            case "allow-secrets":
+                let holds = (SyncReport.load(paths.reportFile)?.secrets ?? []).filter { $0.session == positional.first }
+                guard !holds.isEmpty else {
+                    print("Bu oturum için bekletilen bir anahtar yok")
+                    return 1
+                }
+                AllowedSecrets(paths: paths).add(holds.flatMap(\.marks))
+                print("Sonraki eşitlemede gönderilecek")
+                return 0
             case "accounts":
                 for account in AccountDirectory.list(paths, detect: true) {
                     let marks = [account.isOpen ? "açık" : nil, account.canSwitch ? "girişi saklı" : nil, account.hidden ? "gizli" : nil].compactMap { $0 }.joined(separator: ", ")
@@ -514,6 +524,9 @@ enum CommandLineInterface {
         }
         for fork in report.forks {
             lines.append("Konuşma iki yerde ayrı ilerlemiş: öteki sürüm ayrı oturum oldu → \(fork.name)")
+        }
+        for hold in report.secrets {
+            lines.append("Gönderilmedi, içinde erişim anahtarı var (\(hold.kinds.joined(separator: ", "))): \(hold.title) · \(hold.session)")
         }
         for (title, items) in [("Çözülemeyen", report.conflicts), ("Açık olduğu için atlanan", report.live), ("Sorun", report.problems)] where !items.isEmpty {
             lines.append("\(title) (\(items.count)):")

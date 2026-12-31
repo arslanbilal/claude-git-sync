@@ -656,6 +656,12 @@ final class AppModel: ObservableObject {
         loadRows()
     }
 
+    func allowSecrets(_ holds: [SecretHold]) {
+        guard StatusText.canSync(self), !isSample else { return }
+        AllowedSecrets(paths: paths).add(holds.flatMap(\.marks))
+        sync()
+    }
+
     func cut(_ rewind: Rewind, title: String) {
         guard busy == nil, progress == nil, !isSample else { return }
         let cutter = Cutter(paths: paths, layout: Layout(paths: paths))
@@ -745,7 +751,7 @@ final class AppModel: ObservableObject {
     }
 
     var needsAttention: Bool {
-        failure != nil || notice != nil || needsRestart || !(report?.problems.isEmpty ?? true) || repositoryNeedsChange || assignProblem != nil
+        failure != nil || notice != nil || needsRestart || !(report?.problems.isEmpty ?? true) || !(report?.secrets.isEmpty ?? true) || repositoryNeedsChange || assignProblem != nil
     }
 
     var menuState: MenuIcon.State {
