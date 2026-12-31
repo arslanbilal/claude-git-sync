@@ -31,6 +31,7 @@ enum CommandLineInterface {
           address A       A adresinin nasıl okunduğunu yaz: tür, sunucu, kimlik, şifresi gizlenmiş hâli
           create-repo R   GitHub'da gizli repo oluştur ve kaydet
           init-repo       Boş depoya düzeni anlatan README'yi koy
+          copies [delete]   30 günden eski güvenlik kopyalarını say; delete: onları kalıcı olarak sil
           update [install]  GitHub'da yeni sürüm var mı bak; varsa indirip imzasını doğrula (install: uygulamanın yerine de kur)
 
           --remote R      Bu çalıştırma için repo (sahip/ad ya da tam adres)
@@ -253,6 +254,16 @@ enum CommandLineInterface {
                     }
                 }
                 return 0
+            case "copies":
+                let copies = FileOps.oldCopies(paths)
+                guard positional.first == "delete" else {
+                    print("\(FileOps.oldCopyDays) günden eski güvenlik kopyası: \(copies.count)")
+                    return 0
+                }
+                Log.use(paths.state)
+                let left = FileOps.deleteCopies(copies)
+                print("\(copies.count - left) silindi, \(left) silinemedi")
+                return left == 0 ? 0 : 1
             case "update":
                 Log.use(paths.state)
                 guard let staged = try Updater.prepare(paths: paths) else {

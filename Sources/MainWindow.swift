@@ -142,6 +142,8 @@ struct PageColumn<Content: View>: View {
 struct SettingsPage: View {
     @ObservedObject var model: AppModel
     @Binding var page: Page
+    @State private var oldCopies: [URL] = []
+    @State private var askingCopies = false
 
     private var macs: [MacVersion] {
         let here = MacVersion.here(GitStore.hostName)
@@ -254,6 +256,11 @@ struct SettingsPage: View {
                         .font(.note).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 12)
+                Button(say("Delete Old Copies…", "Eskileri sil…")) { askingCopies = true }
+                    .buttonStyle(.push())
+                    .disabled(oldCopies.isEmpty)
+                    .help(oldCopies.isEmpty ? say("There are no copies older than \(FileOps.oldCopyDays) days", "\(FileOps.oldCopyDays) günden eski kopya yok")
+                          : say("Delete the copies older than \(FileOps.oldCopyDays) days", "\(FileOps.oldCopyDays) günden eski kopyaları sil"))
                 Button(say("Show in Finder", "Finder'da göster")) { model.reveal(model.paths.trash, model.paths.snapshots) }.buttonStyle(.push())
             }
             .padding(.vertical, 7)
@@ -272,6 +279,8 @@ struct SettingsPage: View {
                 support
             }
         }
+        .onAppear(perform: findOldCopies)
+        .sheet(isPresented: $askingCopies, onDismiss: findOldCopies) { OldCopiesSheet(paths: model.paths, copies: oldCopies) }
         .background {
             Button(say("Back", "Geri"), action: leave)
                 .keyboardShortcut(.cancelAction)
@@ -280,7 +289,82 @@ struct SettingsPage: View {
         }
     }
 
+    private func findOldCopies() {
+        oldCopies = model.isSample ? [] : FileOps.oldCopies(model.paths)
+    }
+
     private func leave() {
         page = .sessions
+    }
+}
+
+struct OldCopiesSheet: View {
+    let paths: AppPaths
+    let copies: [URL]
+    @Environment(\.dismiss) private var dismiss
+    @State private var size: Int64?
+    @State private var deleting = false
+    @State private var left = 0
+
+    private func fact(_ name: String, _ value: String) -> some View {
+        HStack {
+            Text(name).foregroundStyle(Palette.muted)
+            Spacer(minLength: 12)
+            Text(value).font(.rowStrong).monospacedDigit()
+        }
+    }
+
+    private func delete() {
+        deleting = true
+        let (paths, copies) = (paths, copies)
+        Task {
+            left = await Task.detached(priority: .userInitiated) {
+                Log.use(paths.state)
+                return FileOps.deleteCopies(copies)
+            }.value
+            deleting = false
+            if left == 0 { dismiss() }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(say("Delete old safety copies?", "Eski güvenlik kopyaları silinsin mi?"), systemImage: "trash.slash").font(.headline).foregroundStyle(Palette.red)
+                Text(say("Safety copies older than \(FileOps.oldCopyDays) days are deleted from this Mac. Your sessions and \(Place.name) aren't touched. This can't be undone.",
+                         "\(FileOps.oldCopyDays) günden eski güvenlik kopyaları bu Mac'ten silinir. Oturumlarınıza ve \(Place.to) dokunulmaz. Geri getirilemez."))
+                    .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Block(rowHeight: 36) {
+                fact(say("Copies", "Kopya"), Texts.count(copies.count))
+                fact(say("Dates", "Tarih"), [copies.first, copies.last].compactMap { $0?.lastPathComponent.prefix(10) }.joined(separator: " – "))
+                fact(say("Size", "Boyut"), size.map { say("up to \(Texts.size($0))", "en çok \(Texts.size($0))") } ?? say("Calculating…", "Hesaplanıyor…"))
+            }
+            if left > 0 {
+                Text(say("\(Texts.many(left, "copy", "copies")) couldn't be deleted.", "\(left) kopya silinemedi."))
+                    .font(.note).foregroundStyle(Palette.amber)
+            }
+            HStack(spacing: 8) {
+                Spacer()
+                Button(left > 0 ? say("Close", "Kapat") : say("Cancel", "Vazgeç"), role: .cancel) { dismiss() }
+                    .buttonStyle(.push(height: 28))
+                    .keyboardShortcut(.cancelAction)
+                Button(deleting ? say("Deleting…", "Siliniyor…") : say("Delete", "Sil"), action: delete)
+                    .buttonStyle(.push(.danger, height: 28))
+                    .disabled(left > 0)
+            }
+            .disabled(deleting)
+        }
+        .padding(20)
+        .frame(width: 460)
+        .font(.row)
+        .foregroundStyle(Palette.ink)
+        .background(Palette.page)
+        .presentationBackground(Palette.page)
+        .interactiveDismissDisabled(deleting)
+        .task {
+            let copies = copies
+            size = await Task.detached(priority: .userInitiated) { copies.reduce(Int64(0)) { $0 + SessionSizes.total($1) } }.value
+        }
     }
 }
