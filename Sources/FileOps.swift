@@ -104,7 +104,9 @@ enum FileOps {
         var removed = 0
         for folder in [paths.trash, paths.trash.appendingPathComponent("purged", isDirectory: true), paths.snapshots] {
             for name in names(in: folder) where name < oldest && name.wholeMatch(of: #/\d{4}-\d{2}-\d{2}_\d{6}/#) != nil {
-                if (try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))) != nil { removed += 1 }
+                let copy = folder.appendingPathComponent(name)
+                guard info(copy.path)?.isDirectory == true else { continue }
+                if (try? FileManager.default.removeItem(at: copy)) != nil { removed += 1 }
             }
         }
         return removed

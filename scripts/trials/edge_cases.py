@@ -2224,11 +2224,15 @@ def old_copies(base):
     for folder in folders:
         for name in (old, recent, "2020-01-01", "notlarim"):
             a.write(folder / name / "dosya", b"x")
+    loose, link = folders[0] / stamp(32), folders[2] / stamp(33)
+    a.write(loose, b"x")
+    link.symlink_to(folders[3])
     a.cli("status")
     check(all((folder / old).exists() for folder in folders), "yalnız bakış hiçbir şeyi silmemeli")
     a.sync()
     check(not any((folder / old).exists() for folder in folders[:3]), "30 günden eski güvenlik kopyaları silinmeli")
     check(all((folder / name).exists() for folder in folders for name in (recent, "2020-01-01", "notlarim")), "yenilere ve adı zaman damgası olmayanlara dokunulmamalı")
+    check(loose.is_file() and link.is_symlink(), "zaman damgası adlı dosya ve kısayollara dokunulmamalı")
     check((folders[3] / old).exists(), "hesaplardan çıkarılan oturumların kayıtlarına dokunulmamalı")
     print("E56 30 günden eski güvenlik kopyaları eşitlemede silinir: tamam")
 

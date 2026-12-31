@@ -400,7 +400,7 @@ secrets of that environment. Installed apps pick up a new release on their own w
 ### Tests
 
 - `python3 -I scripts/trials/two_macs.py <empty folder>`: four simulated Macs and a local repository, 393 checks.
-- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 56 edge cases running in parallel, 1,349 checks.
+- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 56 edge cases running in parallel, 1,350 checks.
 - `python3 -I scripts/trials/other_host.py <empty folder>`: non-GitHub servers over real HTTP Git, 54 checks.
 - `scripts/trials/pencere/`: draws the window off-screen and takes screenshots; the pictures in this README come
   from it.
