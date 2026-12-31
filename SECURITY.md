@@ -6,7 +6,8 @@ between saved Claude sign-ins. Please report problems privately, not in a public
 ## Reporting a vulnerability
 
 Open the repository's [Security tab](https://github.com/sefagurel/claude-git-sync/security) and choose **Report a
-vulnerability**. Only the maintainer sees the report. Include:
+vulnerability**. The report stays private between you, the maintainer and anyone they add to it.
+Include:
 
 - what could happen, and to whom,
 - the steps to reproduce it, with the app version (Settings → Macs) and the macOS version.
@@ -16,7 +17,7 @@ and session titles, so look through them before you attach them.
 
 ## Supported versions
 
-Fixes go into the latest release only. The app updates itself.
+Fixes go into the latest release only. The released app updates itself; if you built it from source, pull and build again.
 
 ## What matters most
 

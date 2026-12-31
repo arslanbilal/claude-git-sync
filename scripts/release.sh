@@ -76,8 +76,9 @@ for _ in range(50):
         break
     time.sleep(0.1)
 same = subprocess.run(["cmp", "-s", source + "/Contents/MacOS/ClaudeGitSync", binary]).returncode == 0
-print(f"Installed and opened (process {running()}), the file {'matches' if same else 'DOES NOT MATCH'} the build")
-sys.exit(0 if same and running() else 1)
+alive = running()
+print(f"Installed, {f'opened (process {alive[0]})' if alive else 'but the app DID NOT STAY OPEN'}; the file {'matches' if same else 'DOES NOT MATCH'} the build")
+sys.exit(0 if same and alive else 1)
 PY
   INSTALLER=$!
 fi

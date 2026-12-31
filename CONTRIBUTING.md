@@ -24,8 +24,9 @@ The account engine in `engine/` is a separate Rust program. You need it only to 
 
 ## Conventions
 
-- **Never lose a conversation.** Whatever a sync replaces or removes on the Mac goes to the app's `trash` folder first,
-  and a file is only added to, never rewritten, unless the user asked for it.
+- **Never lose a conversation.** A sync may replace a transcript with the repository's version, but messages that exist
+  on only one side must survive: when both sides went on, the other version becomes a separate session. Other files a
+  sync replaces or removes on the Mac go to the app's `trash` folder first.
 - **Interface text comes in both languages:** `say("English", "Türkçe")`. The same goes for `README.md` and
   `README.tr.md`; change them together.
 - **Changes to syncing come with a scenario** in `scripts/trials/edge_cases.py`. Add it to the end of `SCENARIOS` and
