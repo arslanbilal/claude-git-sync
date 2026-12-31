@@ -69,6 +69,12 @@ struct GitAddress: Equatable {
         return (String(whole[..<at]), String(whole[whole.index(after: at)...]), String(after[cut...]))
     }
 
+    /// Who an SSH address signs in as, without a password.
+    var user: String? {
+        let whole = authority?.user ?? (scheme == "ssh" ? text.prefix { $0 != ":" }.lastIndex(of: "@").map { String(text[..<$0]) } : nil)
+        return whole.map { String($0.prefix { $0 != ":" }) }
+    }
+
     var isLocal: Bool { host == nil }
     var isWeb: Bool { scheme == "https" || scheme == "http" }
     var isGitHub: Bool { host.map { $0 == "github.com" || $0.hasSuffix(".github.com") } ?? false }
@@ -108,15 +114,18 @@ enum Elsewhere {
     private static let guess: TimeInterval = 8
 
     // An SSH address always signs in, so whether strangers can read the repo is asked at the server's web address instead.
-    private static func publicURL(_ address: GitAddress) -> String? {
+    static func publicURL(_ address: GitAddress) -> String? {
         if let bare = address.bare { return bare }
-        guard address.scheme == "ssh", let host = address.host, !host.hasPrefix("-") else { return nil }
-        var site = "https://\(host)"
-        // The host may be an alias from ~/.ssh/config.
-        if let output = try? Shell.run("/usr/bin/ssh", ["-G", host], check: false, timeout: 5),
+        guard address.scheme == "ssh", let host = address.host?.trimmingCharacters(in: CharacterSet(charactersIn: "[]")),
+              !host.hasPrefix("-"), address.user?.hasPrefix("-") != true else { return nil }
+        var name = host
+        // The host may be an alias from ~/.ssh/config, and its rules may depend on the user.
+        let config = ProcessInfo.processInfo.environment["CGS_SSH_CONFIG"].map { ["-F", $0] } ?? []
+        if let output = try? Shell.run("/usr/bin/ssh", config + ["-G", (address.user.map { $0 + "@" } ?? "") + host], check: false, timeout: 5),
            let line = output.text.split(whereSeparator: \.isNewline).first(where: { $0.hasPrefix("hostname ") }) {
-            site = "https://\(line.dropFirst(9))"
+            name = String(line.dropFirst(9))
         }
+        var site = "https://" + (name.contains(":") ? "[\(name)]" : name)
         if let trial = ProcessInfo.processInfo.environment["CGS_SSH_SITE"], !trial.isEmpty { site = trial }
         return site + (address.path.hasPrefix("/") ? "" : "/") + address.path
     }

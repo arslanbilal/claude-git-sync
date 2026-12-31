@@ -264,6 +264,17 @@ def over_ssh(base, closed, opened):
             check("durum: open" not in done.stdout and closed.refused > refused, f"giriş isteyen repo herkese açık sayılmamalı: {done.stdout}{done.stderr}")
     finally:
         os.environ.pop("CGS_SSH_SITE", None)
+    config = base / "ssh_config"
+    config.write_text("Match originalhost depo user git\n  HostName git.ornek.invalid\nHost depo\n  HostName baska.ornek.invalid\nHost alti\n  HostName 2001:db8::1\n")
+    os.environ["CGS_SSH_CONFIG"] = str(config)
+    try:
+        for address, site in (("git@depo:x/y.git", "https://git.ornek.invalid/x/y.git"), ("ssh://git@depo:2222/x/y.git", "https://git.ornek.invalid/x/y.git"),
+                              ("ali@depo:x/y.git", "https://baska.ornek.invalid/x/y.git"), ("git@alti:x/y.git", "https://[2001:db8::1]/x/y.git"),
+                              ("ssh://git@[2001:db8::2]/x/y.git", "https://[2001:db8::2]/x/y.git")):
+            done = run(d, "web-address", address)
+            check(done.stdout.strip() == site, f"{address} -> {done.stdout}{done.stderr}, beklenen {site}")
+    finally:
+        os.environ.pop("CGS_SSH_CONFIG", None)
     print("G7 ssh adresi: aynı repo web'den girişsiz okunabiliyorsa reddedilir: tamam")
 
 
