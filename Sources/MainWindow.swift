@@ -170,6 +170,7 @@ struct SettingsPage: View {
                     .toggleStyle(SwitchStyle())
                     .help(say("Opens in the menu bar, without the window, when you log in to this Mac", "Bu Mac'e giriş yapınca pencere açmadan menü çubuğunda açılır"))
                     .onAppear { model.lookAtLoginItem() }
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.lookAtLoginItem() }
             }
         }
     }
