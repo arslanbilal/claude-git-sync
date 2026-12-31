@@ -24,8 +24,11 @@ struct KeptHere {
     }
 
     func set(_ names: Set<String>, kept: Bool) throws {
-        let marks = try kept ? marks().union(names) : marks().subtracting(names)
         try FileOps.ensureDirectory(paths.state)
+        // A running sync has already read the list; it would push what is being marked now.
+        let lock = try FileLock(paths.lockFile, wait: 2)
+        defer { lock.release() }
+        let marks = try kept ? marks().union(names) : marks().subtracting(names)
         try JSONEncoder().encode(marks.sorted()).write(to: file, options: .atomic)
     }
 
@@ -48,31 +51,58 @@ struct KeptHere {
         }
     }
 
-    /// Every transcript and session id the sync must leave alone, including ones created after the mark was set.
-    func ids(local: [String: LocalFile], remote: RemoteTree, records: [String: Data]) throws -> Set<String> {
+    /// Every transcript and session id the sync must leave alone, including ones created here or on another Mac after the mark was set.
+    func ids(local: [String: LocalFile], remote: RemoteTree, records: [String: Data], git: GitStore) throws -> Set<String> {
         var marks = try marks()
         guard !marks.isEmpty else { return [] }
-        let folders = marks.filter { $0.hasPrefix("/") }.map { layout.canonicalKey(Layout.encode($0)) }
-        if !folders.isEmpty {
-            for path in Set(local.keys).union(remote.keys) {
-                let pieces = path.split(separator: "/")
-                guard pieces.count > 2, pieces[0] == "projects", let id = layout.session(of: path), !marks.contains(id) else { continue }
-                // Folder names lose their slashes, so "a-b" may be "a/b" or a neighbour of "a"; the transcript itself says which.
-                if folders.contains(String(pieces[1]))
-                    || (Layout.mainTranscript(path) != nil && folders.contains { pieces[1].hasPrefix($0 + "-") }
-                        && local[path].flatMap { FolderMaker.firstFolder($0.url) }.flatMap { folder(of: $0, marks) } != nil) {
-                    marks.insert(id)
-                }
-            }
+        let incoming = records.reduce(into: [String: LocalRecord]()) { found, item in
+            guard let object = RecordRules.decode(item.value) else { return }
+            found[item.key] = LocalRecord(path: item.key, url: paths.records, mtime: 0, object: RecordRules.localized(object, home: paths.home), portable: item.value, oid: "")
         }
-        var rows = Assigner(paths: paths, adopts: false).rows()
+        var rows = Assigner(paths: paths, adopts: false).rows(incoming: incoming)
+        marks.formUnion(try inFolders(marks, local: local, remote: remote, listed: rows.reduce(into: []) { $0.formUnion($1.transcripts) }, git: git))
         attach(&rows, marks)
         for row in rows where row.keptHere { marks.formUnion(KeptHere.names(row)) }
-        for data in records.values {
-            guard let object = RecordRules.decode(data) else { continue }
-            let names = Set(RecordRules.transcripts(object) + [object["sessionId"] as? String].compactMap { $0 })
+        for record in incoming.values {
+            let names = Set(RecordRules.transcripts(record.object) + [record.object["sessionId"] as? String].compactMap { $0 })
             if !marks.isDisjoint(with: names) { marks.formUnion(names) }
         }
         return marks.filter { !$0.hasPrefix("/") }
+    }
+
+    /// Transcripts in the marked folders. Project names lose their slashes, so "a-b" may be "a/b" or a neighbour of "a"; the transcript itself says which.
+    private func inFolders(_ marks: Set<String>, local: [String: LocalFile], remote: RemoteTree, listed: Set<String>, git: GitStore) throws -> Set<String> {
+        let folders = marks.filter { $0.hasPrefix("/") }
+        guard !folders.isEmpty else { return [] }
+        let keys = Set(folders.map { layout.canonicalKey(Layout.encode($0)) })
+        let above = folders.filter { $0 != paths.home }.map { layout.canonicalKey(Layout.encode($0)) + "-" }
+        var places: [String: (key: String, main: String?)] = [:]
+        for path in Set(local.keys).union(remote.keys) {
+            let pieces = path.split(separator: "/")
+            guard pieces.count > 2, pieces[0] == "projects", let id = layout.session(of: path), !marks.contains(id) else { continue }
+            let key = String(pieces[1])
+            guard keys.contains(key) || above.contains(where: key.hasPrefix) else { continue }
+            if Layout.mainTranscript(path) != nil { places[id] = (key, path) } else if places[id] == nil { places[id] = (key, nil) }
+        }
+        let file = paths.state.appendingPathComponent("kept-folders.json")
+        let stored = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+        var known = stored.filter { places[$0.key] != nil }
+        // Sessions with a record are placed by it; only the terminal's have to be asked, once each.
+        let unseen = places.compactMap { id, place in
+            place.main.flatMap { path in local[path] == nil && known[id] == nil && !listed.contains(id) ? remote[path]?.first.map { (id: id, path: path, part: $0) } : nil }
+        }
+        for start in stride(from: 0, to: unseen.count, by: 8) {
+            let batch = unseen[start..<min(start + 8, unseen.count)]
+            let heads = try RecordSync(paths: paths, layout: layout).fetchContents(Dictionary(uniqueKeysWithValues: batch.map { ($0.path, [$0.part]) }), git)
+            for item in batch { known[item.id] = heads[item.path].flatMap(FolderMaker.firstFolder) ?? "" }
+        }
+        if known != stored { try? JSONEncoder().encode(known).write(to: file, options: .atomic) }
+        return Set(places.compactMap { id, place in
+            let told = place.main.flatMap { local[$0] }.flatMap { FolderMaker.firstFolder($0.url) } ?? known[id]
+            if let real = told.map({ FolderMaker.terminalFolder($0, home: paths.home) ?? $0 }), layout.canonicalKey(Layout.encode(real)) == place.key {
+                return folder(of: real, marks) == nil ? nil : id
+            }
+            return listed.contains(id) ? nil : id
+        })
     }
 }

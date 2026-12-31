@@ -77,10 +77,14 @@ struct SyncPreview {
     var turns: [String: SessionTurns] = [:]
     var owners: [String: String] = [:]
     var incoming: [String: LocalRecord] = [:]
+    /// Sessions only in the repository that the user keeps from being pulled; they stay in the list so that can be undone.
+    var kept: [String: LocalRecord] = [:]
     var folders: [String] = []
     var origins: [String: Origin] = [:]
     var hosts: [String: String] = [:]
     var made = Date()
+
+    var listed: [String: LocalRecord] { incoming.merging(kept) { mine, _ in mine } }
 
     static func larger(_ first: Int?, _ second: Int?) -> Int? {
         switch (first, second) {
@@ -651,7 +655,7 @@ final class SyncEngine {
             return (PinSync.session(of: path) ?? SessionMarks.session(of: path)).map { "local_" + $0 }
         }
         let purgedRecord = { (path: String) -> Bool in recordSession(path).map(purgedSessions.contains) ?? false }
-        let kept = try KeptHere(paths: paths).ids(local: scan.files, remote: remote, records: prep.contents)
+        let kept = try KeptHere(paths: paths).ids(local: scan.files, remote: remote, records: prep.contents, git: git)
         let keptPath = { (path: String) -> Bool in (self.layout.session(of: path) ?? recordSession(path)).map(kept.contains) ?? false }
         if !options.dryRun && (!purgedTranscripts.isEmpty || !purgedSessions.isEmpty) {
             let holder = RecordContext(claudeRunning: options.claudeRunning ?? ClaudeApp.isRunning, openAccount: AccountDirectory.openAccount(paths),
@@ -668,8 +672,8 @@ final class SyncEngine {
                 index.files[path] = nil
             }
         }
-        let cutting = try Cutter(paths: paths, layout: layout).run(local: scan.files.filter { !purgedPath($0.key) }, remote: remote, git: git, live: live,
-                                                                   host: options.host, dryRun: options.dryRun)
+        let cutting = try Cutter(paths: paths, layout: layout).run(local: scan.files.filter { !purgedPath($0.key) && !keptPath($0.key) }, remote: remote, git: git, live: live,
+                                                                   host: options.host, dryRun: options.dryRun, skip: kept)
         for (path, file) in cutting.files {
             scan.files[path] = file
             index.files[path] = nil
@@ -749,13 +753,13 @@ final class SyncEngine {
             plan.uploads.forEach { note(&report, $0.path, sent: $0.bytes) }
             plan.downloads.forEach { note(&report, $0.path, received: $0.bytes) }
             preview = makePreview(plan, remote: remote, prep: prep, sleeping: sleeping, verdicts: verdicts, busy: LiveSessions.busy(paths.liveSessions),
-                                  purged: purgedTranscripts, skip: { purgedRecord($0) || keptPath($0) })
+                                  purged: purgedTranscripts, skip: purgedRecord, kept: keptPath)
             if var made = preview {
                 let seen = OriginSync.firstHosts(remote)
                 for (path, parts) in remote {
                     if let id = mainTranscript(path), let host = parts.last?.host { made.hosts[id] = host }
                 }
-                for record in made.incoming.values {
+                for record in made.listed.values {
                     guard let current = RecordRules.transcripts(record.object).first, made.hosts[current] == nil,
                           let session = record.object["sessionId"] as? String, let host = seen.records[session] else { continue }
                     made.hosts[current] = host
@@ -816,9 +820,12 @@ final class SyncEngine {
         enter(.records)
         let forkedBefore = report.recordsForked
         let keptEntries = index.files.filter { keptPath($0.key) }
+        let keptShared = (index.shared ?? [:]).filter { kept.contains("local_" + $0.key) }
+        let keptPins = (index.pins ?? [:]).filter { keptPath($0.key) }
         uploads += try records.run(remote: remote.filter { layout.isRecord($0.key) && !purgedRecord($0.key) && !keptPath($0.key) }, prep: prep, index: &index,
                                    report: &report, context: context, skip: purgedSessions.union(kept))
         index.files.merge(keptEntries) { $1 }
+        index.shared?.merge(keptShared) { $1 }
         if report.recordsForked > forkedBefore { again = true }
         let pinning = PinSync(paths: paths, layout: layout).run(remote: remote, index: index, report: &report, context: context, skip: purgedSessions.union(kept))
         uploads += pinning.uploads
@@ -832,7 +839,8 @@ final class SyncEngine {
             index.pinOrder = PinOrderMemory(shared: earlier?.shared ?? [], local: earlier?.local ?? made.local,
                                             oid: earlier?.oid, unsent: made.unsent)
         }
-        uploads += try OriginSync(paths: paths, layout: layout).run(remote: remote, git: git, host: options.host, skip: purgedSessions).filter { !keptPath($0.path) }
+        uploads += try OriginSync(paths: paths, layout: layout).run(remote: remote.filter { !keptPath($0.key) }, git: git, host: options.host, skip: purgedSessions)
+            .filter { !keptPath($0.path) }
         uploads += cutting.uploads
         uploads += try VersionSync(paths: paths, layout: layout).run(remote: remote, git: git, host: options.host)
         uploads += try HiddenAccounts(paths: paths).run(remote: remote, git: git, layout: layout)
@@ -860,14 +868,14 @@ final class SyncEngine {
         try index.save(paths.indexFile)
         if uploads.isEmpty {
             index.commit = tip
-            index.pins = pinning.pins
+            index.pins = pinning.pins.merging(keptPins) { $1 }
             index.pinOrder = settledOrder
             return !again
         }
         try stopper.check()
         let pushed = try upload(uploads, base: tip, remote: remote, git, &index, &report)
         if pushed {
-            index.pins = pinning.pins
+            index.pins = pinning.pins.merging(keptPins) { $1 }
             index.pinOrder = settledOrder
         }
         return pushed && !again
@@ -1009,7 +1017,7 @@ final class SyncEngine {
     }
 
     private func makePreview(_ plan: Plan, remote: RemoteTree, prep: RecordPrep, sleeping: Set<String>, verdicts: [String: Verdict], busy: Set<String>,
-                             purged: Set<String>, skip: (String) -> Bool) -> SyncPreview {
+                             purged: Set<String>, skip: (String) -> Bool, kept: (String) -> Bool) -> SyncPreview {
         var preview = SyncPreview()
         let key = { (path: String) in self.layout.session(of: path) ?? path }
         for item in plan.uploads where verdicts[item.path] != .quiet {
@@ -1060,11 +1068,12 @@ final class SyncEngine {
             own(identity.session, object)
             guard local[path] == nil, !known.contains(identity.session), let data = prep.contents[path], let marker = RecordSync.marker(path),
                   remote[marker] == nil, let folder = records.folder(path),
-                  let transcript = object["cliSessionId"] as? String, RecordSync.settled(transcript, here: transcripts, remote: stored), !purged.contains(transcript), !skip(path),
+                  let transcript = object["cliSessionId"] as? String, kept(path) || RecordSync.settled(transcript, here: transcripts, remote: stored), !purged.contains(transcript), !skip(path),
                   FileOps.info(folder.deletingLastPathComponent().path)?.isDirectory == true,
                   !FileManager.default.fileExists(atPath: folder.appendingPathComponent("deleted_\(identity.session)").path) else { continue }
-            preview.incoming[path] = LocalRecord(path: path, url: folder.appendingPathComponent("local_\(identity.session).json"), mtime: 0,
-                                                 object: RecordRules.localized(object, home: paths.home), portable: data, oid: "")
+            let record = LocalRecord(path: path, url: folder.appendingPathComponent("local_\(identity.session).json"), mtime: 0,
+                                     object: RecordRules.localized(object, home: paths.home), portable: data, oid: "")
+            if kept(path) { preview.kept[path] = record } else { preview.incoming[path] = record }
         }
         for plan in FolderMaker(paths: paths, layout: layout, host: options.host).plan(incoming: Array(preview.incoming.values)) {
             preview.folders.append(plan.path)

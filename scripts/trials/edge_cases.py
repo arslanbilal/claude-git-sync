@@ -1,4 +1,5 @@
 import json
+import fcntl
 import os
 import shutil
 import subprocess
@@ -2261,6 +2262,33 @@ def kept_here(base):
     check(tree(base) == names, "liste okunamıyorken hiçbir şey gitmemeli")
     marks.write_bytes(saved)
 
+    with open(a.state / "lock", "a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        a.cli("keep", S1, "on", expect=1)
+    check(marks.read_bytes() == saved, "eşitleme sürerken liste değişmemeli")
+
+    session, uuid = lambda n: S6[:-2] + f"9{n}", lambda n: U6[:-2] + f"9{n}"
+    remote_key = lambda name: demo(b).replace("demo", name)
+    parent = {"sessionId": f"local_{U3}", "sideSession": True}
+    b.write(b.transcript(remote_key("gizli-alt"), session(1)), talk(b.home + "/Projects/gizli/alt"))
+    b.write(b.transcript(remote_key("gizli-alt"), session(2)), talk(b.home + "/Projects/gizli/alt"))
+    b.record(uuid(2), cliSessionId=session(2), cwd=b.home + "/Projects/gizli/alt", title="Alt klasörde", titleSource="auto", lastActivityAt=100, completedTurns=1)
+    start(b, session(3), uuid(3), title="Yeni alt", spawnedFrom=parent, displayParentSessionId=f"local_{U3}")
+    start(b, session(4), uuid(4), title="Yalnız repoda")
+    a.cli("keep", a.home + "/Projects/iki-ad", "on")
+    a.write(a.transcript(demo(a).replace("demo", "iki-ad"), session(5)), talk(a.home + "/Projects/iki/ad"))
+    b.sync()
+    a.cli("keep", session(4), "on")
+    mine = lambda n: list(a.projects.rglob(f"*{session(n)}*")) + list(a.records.rglob(f"*{uuid(n)}*"))
+    for _ in range(2):
+        a.sync()
+        check(not any(mine(n) for n in (1, 2, 3, 4)), f"tutulan klasörün altındakiler, sonradan açılan alt oturum ve yalnız repoda olan inmemeli: {[mine(n) for n in (1, 2, 3, 4)]}")
+    check(not any(uuid(n) in (a.state / "origins.json").read_text() for n in (2, 3, 4)), "tutulan oturumların ilk yeri de alınmamalı")
+    check(any(session(5) in n for n in tree(base)), "adı aynı biçimde kodlanan başka klasör eşitlenmeli")
+    a.cli("keep", session(4), "off")
+    a.sync()
+    check(mine(4) and not mine(3), "yalnız repoda olan oturumun işareti kaldırılabilmeli")
+
     a.cli("keep", S3, "off")
     a.cli("keep", folder, "off")
     a.sync()
@@ -2269,6 +2297,51 @@ def kept_here(base):
     check(all(any(x in n for n in names) for x in (S4, S5, S6, U4)), "geri alınınca klasördekiler gitmeli")
     check(a.transcript(demo(a), S3).read_bytes() == b.transcript(demo(b), S3).read_bytes() != here, "geri alınınca öteki Mac'in mesajları inmeli")
     check(a.transcript(demo(a), S2).read_bytes() == b.transcript(demo(b), S2).read_bytes() and b.read_record(U3)["title"] == "Gizli ad", "geri alınınca buradaki yenilikler gitmeli")
+    check(all(mine(n) for n in (1, 2, 3)), "geri alınınca öteki Mac'te açılanlar inmeli")
+    quiet(a, b)
+
+    both_accounts(a, b)
+    a.rewrite(U3, isStarred=True)
+    a.sync()
+    b.sync()
+    check(b.read_record(U3).get("isStarred"), "pin gitmeli")
+    a.cli("keep", S3, "on")
+    second = a.second() / f"local_{U3}.json"
+    put(a, U3, {**json.loads(second.read_text()), "title": "Öteki hesapta", "titleSource": "user", "lastActivityAt": 5000, "isStarred": False})
+    a.rewrite(U3, isStarred=False)
+    b.rewrite(U1, title="Aradaki", lastActivityAt=6000)
+    b.sync()
+    a.sync()
+    check(a.read_record(U1)["title"] == "Aradaki" and a.read_record(U3)["title"] == "Gizli ad", "tutulan oturumun hesaplardaki kayıtları birbirine uydurulmamalı")
+    a.cli("keep", S3, "off")
+    a.sync()
+    b.sync()
+    check(a.read_record(U3)["title"] == b.read_record(U3)["title"] == "Öteki hesapta", "geri alınınca kayıtlar yeniden eşitlenmeli")
+    check(not a.read_record(U3).get("isStarred") and not b.read_record(U3).get("isStarred"), "tutulurken kaldırılan pin geri alınınca gitmeli")
+
+    text = lambda *ids: "".join(json.dumps({"type": "user", "uuid": i, "timestamp": f"2026-12-05T10:{n}:00.000Z", "message": {"role": "user", "content": i}, "cwd": "/w"}, separators=(",", ":")) + "\n" for i, n in ids).encode()
+    said, undone, again = ("m1", "00"), ("m2", "05"), ("n1", "11")
+    talks = lambda mac, n: mac.transcript(demo(mac), session(n)).read_bytes()
+    for old, new in ((6, 7), (8, 9)):
+        edge = {"id": "g1", "parent": session(old), "child": session(new), "at": 1796464800000 + 600000, "cwd": "/w", "forkPoint": "m1"}
+        a.write(a.transcript(demo(a), session(old)), text(said, undone))
+        a.write(a.transcript(demo(a), session(new)), text(said, again))
+        a.record(uuid(old), cliSessionId=session(new), priorCliSessionIds=[session(old)], cwd=a.home + "/Projects/demo", title="Geri sarılan", titleSource="auto", lastActivityAt=100, completedTurns=1, rewindEdges=[edge])
+    a.sync()
+    b.sync()
+    a.cli("keep", session(7), "on")
+    a.cli("keep", session(9), "on")
+    b.cli("cut", f"local_{uuid(6)}", "g1")
+    a.cli("cut", f"local_{uuid(8)}", "g1")
+    b.sync()
+    a.sync()
+    check(talks(b, 6) == text(said) and talks(a, 6) == text(said, undone), "öteki Mac'teki kesme tutulan oturuma dokunmamalı")
+    check(talks(a, 8) == text(said, undone) and not any("/cut/" in n and session(8) in n for n in tree(base)), "tutulan oturumda istenen kesme beklemeli")
+    a.cli("keep", session(7), "off")
+    a.cli("keep", session(9), "off")
+    a.sync()
+    b.sync()
+    check(all(talks(mac, n) == text(said) for mac in (a, b) for n in (6, 8)), "geri alınınca kesme uygulanmalı")
     quiet(a, b)
     print("E56 bu Mac'te tutulan oturum ve klasör: ne gider ne iner, repodaki kalır, geri alınınca kaldığı yerden sürer: tamam")
 

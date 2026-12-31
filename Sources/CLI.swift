@@ -461,7 +461,15 @@ enum CommandLineInterface {
                 }
                 var names: Set<String> = [positional[0]]
                 if !positional[0].hasPrefix("/") {
-                    guard let row = Assigner(paths: paths).rows().first(where: { KeptHere.names($0).contains(positional[0]) }) else {
+                    let find = { (rows: [SessionRow]) in rows.first { KeptHere.names($0).contains(positional[0]) } }
+                    var found = find(Assigner(paths: paths).rows())
+                    if found == nil {
+                        options.dryRun = true
+                        let engine = SyncEngine(paths: paths, settings: settings, options: options)
+                        _ = try engine.run()
+                        found = find(Assigner(paths: paths).rows(incoming: engine.preview?.listed ?? [:]))
+                    }
+                    guard let row = found else {
                         print("Oturum bulunamadı")
                         return 1
                     }

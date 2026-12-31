@@ -573,7 +573,7 @@ final class AppModel: ObservableObject {
     func loadRows() {
         guard !isSample else { return }
         let paths = paths
-        let incoming = preview?.incoming ?? [:]
+        let incoming = preview?.listed ?? [:]
         let comingOrigins = preview?.origins ?? [:]
         let comingHosts = preview?.hosts ?? [:]
         DispatchQueue.global(qos: .userInitiated).async {
