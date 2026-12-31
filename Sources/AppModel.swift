@@ -123,7 +123,7 @@ final class AppModel: ObservableObject {
         didSet {
             guard !isSample else { return }
             UserDefaults.standard.set(updatesByItself, forKey: "updatesByItself")
-            if updatesByItself, Updater.blocker == nil { lookForUpdate() }
+            if !updatesByItself { updateStopper?.stop() } else if Updater.blocker == nil { lookForUpdate() }
         }
     }
     @Published var sessionFilter = SessionFilter()
@@ -144,6 +144,7 @@ final class AppModel: ObservableObject {
     private var updateTimer: Timer?
     private var stagedUpdate: Updater.Staged?
     private var lookingForUpdate = false
+    private var updateStopper: Stopper?
     @Published var halted = false
     @Published var stopping = false
     private var running: SyncEngine?
@@ -224,11 +225,19 @@ final class AppModel: ObservableObject {
         }
         guard !lookingForUpdate else { return }
         lookingForUpdate = true
+        let stopper = Stopper()
+        updateStopper = stopper
         let paths = paths
         DispatchQueue.global(qos: .utility).async {
-            let result = Result { try Updater.prepare(paths: paths) }
+            let result = Result { try Updater.prepare(paths: paths, stopper: stopper) }
             DispatchQueue.main.async {
                 self.lookingForUpdate = false
+                self.updateStopper = nil
+                if stopper.isStopped {
+                    // Switched off meanwhile, and maybe on again.
+                    self.lookForUpdate()
+                    return
+                }
                 switch result {
                 case .success(let staged?):
                     self.stagedUpdate = staged
