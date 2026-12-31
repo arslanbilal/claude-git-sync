@@ -89,11 +89,25 @@ enum FileOps {
         }
     }
 
-    static func stamp() -> String {
+    static func stamp(_ date: Date = Date()) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HHmmss"
-        return formatter.string(from: Date())
+        return formatter.string(from: date)
+    }
+
+    static let keptDays = 30
+
+    /// Removes safety copies older than `keptDays`. Only folders named by `stamp` are touched.
+    static func pruneCopies(_ paths: AppPaths) -> Int {
+        let oldest = stamp(Date().addingTimeInterval(-Double(keptDays) * 86_400))
+        var removed = 0
+        for folder in [paths.trash, paths.trash.appendingPathComponent("purged", isDirectory: true), paths.snapshots] {
+            for name in names(in: folder) where name < oldest && name.wholeMatch(of: #/\d{4}-\d{2}-\d{2}_\d{6}/#) != nil {
+                if (try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))) != nil { removed += 1 }
+            }
+        }
+        return removed
     }
 }
 

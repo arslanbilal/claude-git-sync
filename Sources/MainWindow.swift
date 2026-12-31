@@ -249,8 +249,8 @@ struct SettingsPage: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(say("Safety copies", "Güvenlik kopyaları")).font(.rowStrong)
-                    Text(say("Files a sync replaced on this Mac, and snapshots of Claude's session records taken before they were changed",
-                             "Eşitlemenin bu Mac'te yerine yenisini koyduğu dosyaların eskileri ve Claude'un oturum kayıtlarının değişmeden önceki anlık görüntüleri"))
+                    Text(say("Files a sync replaced on this Mac, and snapshots of Claude's session records taken before they were changed; kept for \(FileOps.keptDays) days",
+                             "Eşitlemenin bu Mac'te yerine yenisini koyduğu dosyaların eskileri ve Claude'un oturum kayıtlarının değişmeden önceki anlık görüntüleri; \(FileOps.keptDays) gün tutulur"))
                         .font(.note).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 12)

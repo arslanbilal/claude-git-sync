@@ -485,6 +485,8 @@ final class SyncEngine {
             report.save(paths.reportFile)
             continued.merge(report.hosts) { _, fresh in fresh }
             try? JSONEncoder().encode(continued).write(to: paths.hostsFile, options: .atomic)
+            let pruned = FileOps.pruneCopies(paths)
+            if pruned > 0 { Log.write(say("safety copies: removed \(pruned) folders older than \(FileOps.keptDays) days", "güvenlik kopyaları: \(FileOps.keptDays) günden eski \(pruned) klasör silindi")) }
         }
         git.clearScratch()
         return report

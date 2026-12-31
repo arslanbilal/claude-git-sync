@@ -2215,11 +2215,29 @@ def fork_parent(base):
     print("E55 başlatanı silinmiş çatal, Claude'daki gibi çatallandığı oturumun altında görünür: tamam")
 
 
+def old_copies(base):
+    a, = fresh(base, "MacA")
+    start(a, S1, U1)
+    stamp = lambda days: time.strftime("%Y-%m-%d_%H%M%S", time.localtime(time.time() - days * 86400))
+    old, recent = stamp(31), stamp(29)
+    folders = [a.state / "trash", a.state / "trash" / "purged", a.state / "snapshots", a.state / "removed"]
+    for folder in folders:
+        for name in (old, recent, "2020-01-01", "notlarim"):
+            a.write(folder / name / "dosya", b"x")
+    a.cli("status")
+    check(all((folder / old).exists() for folder in folders), "yalnız bakış hiçbir şeyi silmemeli")
+    a.sync()
+    check(not any((folder / old).exists() for folder in folders[:3]), "30 günden eski güvenlik kopyaları silinmeli")
+    check(all((folder / name).exists() for folder in folders for name in (recent, "2020-01-01", "notlarim")), "yenilere ve adı zaman damgası olmayanlara dokunulmamalı")
+    check((folders[3] / old).exists(), "hesaplardan çıkarılan oturumların kayıtlarına dokunulmamalı")
+    print("E56 30 günden eski güvenlik kopyaları eşitlemede silinir: tamam")
+
+
 SCENARIOS = [recreated, foreign, detached, cleared, deleted_then_added, new_mac, case_variant, addresses,
              recreated_other_first, lost_index, branches, readme_only, rewritten, conversation_accounts,
              held_twice, restored_copy, lost_base, archive_group, two_organizations, later_wins,
              kept_on_cleared, unrelated, fields_with_progress, look, old_report, stopped, flaky_push, aliased, preview, linked, missing_folders, unknown_origin, archive_from_app, purge_disk, purge_all,
-             short_side, no_transcript, whole_session, closed_ahead, pinned, quiet_lines, session_marks, live_fork, purge_unseen, pin_order, rewound, versions, family_pin, contained, context_use, archived_section, many_moves, many_purged, hidden_account, fork_parent]
+             short_side, no_transcript, whole_session, closed_ahead, pinned, quiet_lines, session_marks, live_fork, purge_unseen, pin_order, rewound, versions, family_pin, contained, context_use, archived_section, many_moves, many_purged, hidden_account, fork_parent, old_copies]
 
 
 def main():
