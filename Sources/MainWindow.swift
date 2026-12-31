@@ -165,6 +165,11 @@ struct SettingsPage: View {
             option(say("Appearance", "Görünüm")) {
                 Segments(items: Theme.allCases.map { .init(value: $0, title: $0.title) }, selection: model.theme, height: 24, inset: 14) { model.theme = $0 }
             }
+            option(say("Update by itself", "Kendiliğinden güncelle")) {
+                Toggle(say("Update by itself", "Kendiliğinden güncelle"), isOn: $model.updatesByItself)
+                    .toggleStyle(SwitchStyle())
+                    .help(say("Looks for a new release on GitHub and installs it when the app is idle", "GitHub'da yeni sürüm arar ve uygulama boştayken kurar"))
+            }
         }
     }
 

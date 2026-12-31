@@ -65,7 +65,8 @@ The app is signed with a Developer ID certificate and notarized by Apple, so it 
 It keeps itself up to date. When it starts, when the Mac wakes and every five minutes it looks for a new release on
 GitHub. It downloads it, checks that it is signed by the same developer and notarized by Apple, and installs it when no
 sync is running, no change is waiting to be applied and you aren't using the window; then it opens again. The previous
-version is kept in `~/.local/share/claude-git-sync/update/previous/`. Builds you make yourself don't update themselves.
+version is kept in `~/.local/share/claude-git-sync/update/previous/`. Builds you make yourself don't update themselves. Turn off
+**Update by itself** in Settings to update on your own.
 
 Or install it with [Homebrew](https://brew.sh):
 
@@ -244,7 +245,7 @@ Claude's own prompt history still have it, so change that password too.
 
 <p align="center"><img src="docs/screenshots/en/settings.png" alt="Settings: language, appearance, repository, accounts, Macs and troubleshooting" width="880"></p>
 
-- **General:** language (English or Türkçe) and appearance (System, Light, Dark).
+- **General:** language (English or Türkçe) and appearance (System, Light, Dark). **Update by itself** can be turned off.
 - **Repository:** the connected repository, with a lock when it is private. **Change…** lists your repositories
   created by Claude Git Sync and takes any address.
 - **Accounts:** hide an account from the table, the filters and the menus. Nothing is deleted and it keeps syncing.
@@ -400,7 +401,7 @@ secrets of that environment. Installed apps pick up a new release on their own w
 ### Tests
 
 - `python3 -I scripts/trials/two_macs.py <empty folder>`: four simulated Macs and a local repository, 393 checks.
-- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 55 edge cases running in parallel, 1,342 checks.
+- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 56 edge cases running in parallel, 1,363 checks.
 - `python3 -I scripts/trials/other_host.py <empty folder>`: non-GitHub servers over real HTTP Git, 54 checks.
 - `scripts/trials/pencere/`: draws the window off-screen and takes screenshots; the pictures in this README come
   from it.

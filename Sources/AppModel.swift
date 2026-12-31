@@ -119,6 +119,13 @@ final class AppModel: ObservableObject {
             UserDefaults.standard.set(theme.rawValue, forKey: Theme.key)
         }
     }
+    @Published var updatesByItself = UserDefaults.standard.object(forKey: "updatesByItself") as? Bool ?? true {
+        didSet {
+            guard !isSample else { return }
+            UserDefaults.standard.set(updatesByItself, forKey: "updatesByItself")
+            if updatesByItself, Updater.blocker == nil { lookForUpdate() }
+        }
+    }
     @Published var sessionFilter = SessionFilter()
     @Published var sessionShelf = SessionShelf.all
     @Published var collapsedGroups: Set<String> = []
@@ -210,6 +217,7 @@ final class AppModel: ObservableObject {
     }
 
     func lookForUpdate() {
+        guard updatesByItself else { return }
         if let stagedUpdate {
             installUpdate(stagedUpdate)
             return
@@ -242,7 +250,8 @@ final class AppModel: ObservableObject {
     }
 
     var readyUpdateLine: String? {
-        readyUpdate.map { say("Version \($0) is ready and installs when the app is idle", "\($0) sürümü hazır; uygulama boşta kalınca kurulacak") }
+        guard updatesByItself else { return nil }
+        return readyUpdate.map { say("Version \($0) is ready and installs when the app is idle", "\($0) sürümü hazır; uygulama boşta kalınca kurulacak") }
     }
 
     private var mainWindowVisible: Bool {
@@ -255,7 +264,7 @@ final class AppModel: ObservableObject {
     }
 
     private func installUpdate(_ staged: Updater.Staged) {
-        guard readyToRestart, let lock = try? FileLock(paths.lockFile) else { return }
+        guard updatesByItself, readyToRestart, let lock = try? FileLock(paths.lockFile) else { return }
         do {
             try Updater.install(staged, paths: paths)
         } catch {
