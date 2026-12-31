@@ -872,21 +872,29 @@ final class SyncEngine {
 
     /// Drops everything about to be pushed for a session whose new content holds an access token the user hasn't allowed.
     private func holdSecrets(_ uploads: inout [Upload], except: Set<String>, _ report: inout SyncReport) throws {
-        let owners = { [layout] (upload: Upload) -> [String] in
+        let records = RecordSync(paths: paths, layout: layout)
+        let own = Array(records.loadParked().values) + Array(records.load().values)
+        var talks: [String: Set<String>] = [:]
+        for record in own {
+            if let session = RecordSync.identity(record.path)?.session { talks[session, default: []].formUnion(RecordRules.transcripts(record.object)) }
+        }
+        let owners = { [layout, talks] (upload: Upload) -> [String] in
             guard !except.contains(upload.path) else { return [] }
             if let session = layout.session(of: upload.path) { return [session] }
+            if let session = SessionMarks.session(of: upload.path) { return talks[session].map(Array.init) ?? ["local_" + session] }
             guard RecordSync.identity(upload.path) != nil, let object = upload.data.flatMap(RecordRules.decode) else { return [] }
             return RecordRules.transcripts(object)
         }
         let allowed = AllowedSecrets(paths: paths).marks()
         var held: [String: Set<Secrets.Finding>] = [:]
         var unread = Set<String>()
-        for upload in uploads {
+        for index in uploads.indices {
+            let upload = uploads[index]
             let ids = owners(upload)
             guard !ids.isEmpty else { continue }
             try stopper.check()
             do {
-                let found = try Secrets.find(upload).filter { !allowed.contains($0.mark) }
+                let found = try Secrets.find(&uploads[index], parts: jobs(for: [upload]).map { ($0.offset, $0.length) }).filter { !allowed.contains($0.mark) }
                 if !found.isEmpty { ids.forEach { held[$0, default: []].formUnion(found) } }
             } catch {
                 unread.insert(upload.path)
@@ -894,13 +902,23 @@ final class SyncEngine {
             }
         }
         guard !held.isEmpty || !unread.isEmpty else { return }
+        // A session keeps every transcript it went through; none of them goes without the others.
+        var stopped = Set(held.keys)
+        var count = 0
+        while count < stopped.count {
+            count = stopped.count
+            for record in own {
+                let ids = RecordRules.transcripts(record.object)
+                if !stopped.isDisjoint(with: ids) { stopped.formUnion(ids) }
+            }
+        }
         let before = uploads.reduce(Int64(0)) { $0 + $1.bytes }
-        uploads.removeAll { unread.contains($0.path) || !Set(owners($0)).isDisjoint(with: held.keys) }
+        uploads.removeAll { unread.contains($0.path) || !stopped.isDisjoint(with: owners($0)) }
         let dropped = before - uploads.reduce(Int64(0)) { $0 + $1.bytes }
         update { $0.uploadTotal = max($0.uploadDone, $0.uploadTotal - dropped) }
         var titles: [String: String] = [:]
         var lead: [String: String] = [:]
-        for record in RecordSync(paths: paths, layout: layout).load().values {
+        for record in own {
             let ids = RecordRules.transcripts(record.object)
             for id in ids {
                 lead[id] = ids[0]
@@ -909,7 +927,9 @@ final class SyncEngine {
         }
         for (session, ids) in Dictionary(grouping: held.keys, by: { lead[$0] ?? $0 }).sorted(by: { $0.key < $1.key }) {
             let found = ids.reduce(into: Set<Secrets.Finding>()) { $0.formUnion(held[$1] ?? []) }
-            let hold = SecretHold(session: session, title: titles[session] ?? String(session.prefix(8)), kinds: Set(found.map(\.kind)).sorted(), marks: found.map(\.mark).sorted())
+            // The title itself may hold the token.
+            let title = titles[session].flatMap { Secrets.find(Data($0.utf8)).isEmpty ? $0 : nil }
+            let hold = SecretHold(session: session, title: title ?? String(session.prefix(8)), kinds: Set(found.map(\.kind)).sorted(), marks: found.map(\.mark).sorted())
             report.secrets.append(hold)
             Log.write(say("not pushed, holds an access token: \(session) · \(hold.kinds.joined(separator: ", "))", "gönderilmedi, içinde erişim anahtarı var: \(session) · \(hold.kinds.joined(separator: ", "))"))
         }
@@ -1475,6 +1495,7 @@ final class SyncEngine {
                             content = try? FileOps.read(file, offset: job.offset, length: job.length)
                         }
                         let oid = content.map(GitHash.blob) ?? ""
+                        if let searched = source.searched[job.offset], searched != oid { content = nil }
                         guardLock.lock()
                         loaded[slot] = content
                         oids[slot] = oid

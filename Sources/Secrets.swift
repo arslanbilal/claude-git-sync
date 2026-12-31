@@ -34,7 +34,7 @@ enum Secrets {
         Rule("Anthropic", "sk-ant-", 40, "_-"), Rule("OpenAI", "sk-proj-", 40, "_-"),
         Rule("Stripe", "sk_live_", 24), Rule("Stripe", "rk_live_", 24), Rule("AWS", "AKIA", 16),
         Rule("Slack", "xoxb-", 24, "-"), Rule("Slack", "xoxp-", 24, "-"), Rule("npm", "npm_", 36),
-        Rule("SSH/TLS", "-----BEGIN ", 100),
+        Rule("SSH/TLS", "-----BEGIN ", 64),
     ]
     /// Whether a prefix starts with this pair of bytes; most of the text is passed over with this one look.
     private static let starts: [Bool] = rules.reduce(into: Array(repeating: false, count: 1 << 16)) { $0[Int($1.prefix[0]) << 8 | Int($1.prefix[1])] = true }
@@ -43,7 +43,8 @@ enum Secrets {
         (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte)
     }
 
-    static func find(_ data: Data) -> Set<Finding> {
+    /// Leaves out what ends before `after`, and with `more` to come what touches the end, since only its first half is here.
+    static func find(_ data: Data, after: Int = 0, more: Bool = false) -> Set<Finding> {
         var found = Set<Finding>()
         let (rules, starts) = (rules, starts)
         data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
@@ -67,7 +68,7 @@ enum Secrets {
                     let token = Data(bytes[at..<end])
                     // Placeholders in docs and examples: ghp_xxxxxxxx, AKIAIOSFODNN7EXAMPLE.
                     guard end - start >= rule.least, Set(bytes[start..<end]).count >= 10, token.range(of: Data("EXAMPLE".utf8)) == nil else { continue }
-                    found.insert(Finding(kind: rule.kind, mark: SHA256.hash(data: token).map { String(format: "%02x", $0) }.joined()))
+                    if end > after, !(more && end == count) { found.insert(Finding(kind: rule.kind, mark: SHA256.hash(data: token).map { String(format: "%02x", $0) }.joined())) }
                     at = end - 1
                     break
                 }
@@ -83,20 +84,21 @@ enum Secrets {
         let body = start + line.upperBound
         var end = body
         while end < bytes.count, end - body < reach, bytes[end] != 45 { end += 1 }
-        return end - body >= 100 ? body..<end : nil
+        return end - body >= 64 ? body..<end : nil
     }
 
     private static let reach = 16 << 10
-    private static let chunk: Int64 = 16 << 20
 
-    static func find(_ upload: Upload) throws -> Set<Finding> {
+    /// Searches an upload in the parts it will be pushed in. A little of what comes before each is read too, for a token that began there.
+    static func find(_ upload: inout Upload, parts: [(offset: Int64, length: Int64)]) throws -> Set<Finding> {
         if let data = upload.data { return find(data) }
         guard let file = upload.file else { return [] }
         var found = Set<Finding>()
-        var offset = upload.offset
-        while offset < upload.end {
-            found.formUnion(find(try FileOps.read(file, offset: offset, length: min(chunk + Int64(reach), upload.end - offset))))
-            offset += chunk
+        for part in parts {
+            let before = min(Int64(reach), part.offset)
+            let bytes = try FileOps.read(file, offset: part.offset - before, length: before + part.length)
+            upload.searched[part.offset] = GitHash.blob(bytes.dropFirst(Int(before)))
+            found.formUnion(find(bytes, after: Int(before), more: part.offset + part.length < upload.end))
         }
         return found
     }
