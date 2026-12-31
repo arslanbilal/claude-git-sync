@@ -214,6 +214,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Syncs once a session has closed. While something else is going on it stays due and is tried again at the next look.
+    // shortcut: a session that opens and closes between two looks is missed and goes with the next sync; watch the folder if that matters.
     private func syncIfDue() {
         let open = LiveSessions.read(paths.liveSessions)
         if !openSessions.isSubset(of: open) { syncDue = true }
