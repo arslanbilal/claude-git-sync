@@ -1,7 +1,18 @@
 import AppKit
 import SwiftUI
 
+final class LaunchDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        guard event?.eventID == kAEOpenApplication,
+              event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem else { return }
+        SyncApp.quietLaunch = true
+        DispatchQueue.main.async { NSApp.setActivationPolicy(.accessory) }
+    }
+}
+
 struct SyncApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: LaunchDelegate
     static let windowID = "claude-git-sync"
     static let windowSize = NSSize(width: 927, height: 785)
     static var demo: String?
