@@ -22,6 +22,7 @@ enum CommandLineInterface {
                                  If the session isn't on this Mac (only on GitHub), give its transcript and session ids together: purge T local_S all
               contained       Find and print the sessions whose messages are all in their parent session too
               context S       Print how full session S's context is: tokens, the model's limit, percent, number of compactions
+              allow-secrets S Push session S although an access token was found in it
               hide A on|off   Hide account A in the app's lists or show it again; nothing is deleted
               move T S…       Move sessions S to state T (active, archived, deleted); a deleted one is restored first
               holding S…      Whether another session holds all of session S's messages, and how many side files only S has
@@ -63,6 +64,7 @@ enum CommandLineInterface {
                                  Oturum bu Mac'te yoksa (yalnız GitHub'da) döküm ve oturum kimlikleri birlikte yazılır: purge D local_O all
               contained       Bütün mesajları üst oturumunda da olan oturumları bul ve yaz
               context O       O oturumunun context doluluğunu yaz: token, modelin sınırı, yüzde, sıkıştırma sayısı
+              allow-secrets O İçinde erişim anahtarı bulunduğu için gönderilmeyen O oturumunu yine de göndermeye izin ver
               hide H on|off   H hesabını uygulamanın listelerinde gizle ya da yeniden göster; hiçbir şey silinmez
               move D O…       O oturumlarını D durumuna (active, archived, deleted) gönder; silinmiş olan önce geri getirilir
               holding O…      O oturumunun bütün mesajlarını içeren başka oturum var mı, yalnız onda kalan kaç yan dosya var
@@ -148,7 +150,7 @@ enum CommandLineInterface {
                 }
                 let report = try engine.run()
                 print(json ? encoded(report) : describe(report))
-                return report.problems.isEmpty ? 0 : 1
+                return report.problems.isEmpty && report.secrets.isEmpty ? 0 : 1
             case "window-id":
                 guard let pid = positional.first.flatMap({ Int($0) }) else {
                     print(usage)
@@ -516,6 +518,15 @@ enum CommandLineInterface {
                 HiddenAccounts(paths: paths).set(positional[0], hidden: positional[1] == "on")
                 print(positional[1] == "on" ? say("Account hidden", "Hesap gizlendi") : say("Account shown again", "Hesap yeniden gösteriliyor"))
                 return 0
+            case "allow-secrets":
+                let holds = (SyncReport.load(paths.reportFile)?.secrets ?? []).filter { $0.session == positional.first }
+                guard !holds.isEmpty else {
+                    print(say("No access token is held back for this session", "Bu oturum için bekletilen bir anahtar yok"))
+                    return 1
+                }
+                AllowedSecrets(paths: paths).add(holds.flatMap(\.marks))
+                print(say("It will be pushed in the next sync", "Sonraki eşitlemede gönderilecek"))
+                return 0
             case "accounts":
                 for account in AccountDirectory.list(paths, detect: true) {
                     let marks = [account.isOpen ? say("open", "açık") : nil, account.canSwitch ? say("sign-in saved", "girişi saklı") : nil, account.hidden ? say("hidden", "gizli") : nil].compactMap { $0 }.joined(separator: ", ")
@@ -578,6 +589,10 @@ enum CommandLineInterface {
         }
         for fork in report.forks {
             lines.append(say("The conversation went on in two places: the other version became a separate session → \(fork.name)", "Konuşma iki yerde ayrı ilerlemiş: öteki sürüm ayrı oturum oldu → \(fork.name)"))
+        }
+        for hold in report.secrets {
+            lines.append(say("Not pushed, holds an access token (\(hold.kinds.joined(separator: ", "))): \(hold.title) · \(hold.session)",
+                             "Gönderilmedi, içinde erişim anahtarı var (\(hold.kinds.joined(separator: ", "))): \(hold.title) · \(hold.session)"))
         }
         for (title, items) in [(say("Unresolved", "Çözülemeyen"), report.conflicts), (say("Skipped because open", "Açık olduğu için atlanan"), report.live), (say("Problem", "Sorun"), report.problems)] where !items.isEmpty {
             lines.append("\(title) (\(items.count)):")

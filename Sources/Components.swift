@@ -155,6 +155,7 @@ enum StatusText {
             return model.settings.remote.isEmpty ? say("Not synced yet", "Henüz eşitlenmedi") : say("Not synced with this repo yet", "Bu repoyla henüz eşitlenmedi")
         }
         if !report.problems.isEmpty { return say("Sync finished with issues", "Eşitleme sorunlarla bitti") }
+        if !report.secrets.isEmpty { return say("\(Texts.sessions(report.secrets.count)) not pushed", "\(report.secrets.count) oturum gönderilmedi") }
         if let forecast = model.forecast, !forecast.isEmpty {
             return forecast.sessions > 0 ? say("\(Texts.sessions(forecast.sessions)) waiting to sync", "\(forecast.sessions) oturum eşitlenmeyi bekliyor")
                 : say("\(Texts.many(forecast.folders, "missing folder", "missing folders")) waiting to be created", "\(forecast.folders) eksik klasör açılmayı bekliyor")
@@ -222,7 +223,7 @@ enum StatusText {
         if model.isSyncing || model.busy != nil { return ("arrow.triangle.2.circlepath", Color.white, Palette.accent) }
         if model.halted { return ("stop.fill", Palette.muted, soft) }
         if model.failure != nil { return ("exclamationmark.triangle.fill", Palette.red, Palette.redSoft) }
-        if let report = model.report, !report.problems.isEmpty { return ("exclamationmark.triangle.fill", Palette.amber, Palette.amberSoft) }
+        if let report = model.report, !report.problems.isEmpty || !report.secrets.isEmpty { return ("exclamationmark.triangle.fill", Palette.amber, Palette.amberSoft) }
         if let forecast = model.forecast, !forecast.isEmpty { return ("arrow.up.arrow.down", Palette.amber, Palette.amberSoft) }
         if let report = model.report, !report.live.isEmpty || !report.conflicts.isEmpty { return ("hourglass", Palette.muted, soft) }
         if model.report != nil, model.checking { return ("arrow.triangle.2.circlepath", Color.white, Palette.accent) }
@@ -405,7 +406,7 @@ struct AttentionBlock: View {
     var isVisible: Bool {
         if model.notice != nil || model.needsRestart { return true }
         guard let report = model.report else { return false }
-        return !report.forks.isEmpty || report.cutsWaiting > 0 || !report.live.isEmpty || !report.problems.isEmpty
+        return !report.secrets.isEmpty || !report.forks.isEmpty || report.cutsWaiting > 0 || !report.live.isEmpty || !report.problems.isEmpty
     }
 
     private var waiting: Int {
@@ -415,13 +416,13 @@ struct AttentionBlock: View {
     var count: Int {
         let own = (model.notice == nil ? 0 : 1) + (model.needsRestart ? 1 : 0)
         guard let report = model.report else { return own }
-        return own + report.forks.count + (report.cutsWaiting > 0 ? 1 : 0) + (waiting > 0 ? 1 : 0)
+        return own + min(report.secrets.count, Self.most + 1) + report.forks.count + (report.cutsWaiting > 0 ? 1 : 0) + (waiting > 0 ? 1 : 0)
             + (report.problems.isEmpty ? 0 : AttentionBlock.grouped(report.problems).count)
     }
 
     var mark: (symbol: String, tint: Color) {
         if !(model.report?.problems.isEmpty ?? true) { return ("exclamationmark.triangle.fill", Palette.red) }
-        if model.notice != nil || !(model.report?.forks.isEmpty ?? true) { return ("exclamationmark.triangle.fill", Palette.amber) }
+        if model.notice != nil || !(model.report?.secrets.isEmpty ?? true) || !(model.report?.forks.isEmpty ?? true) { return ("exclamationmark.triangle.fill", Palette.amber) }
         return ("info.circle.fill", model.needsRestart ? Palette.accentInk : Palette.muted)
     }
 
@@ -442,6 +443,23 @@ struct AttentionBlock: View {
                 }
             }
             if let report = model.report {
+                ForEach(report.secrets.prefix(Self.most)) { hold in
+                    notice("key.fill", Palette.amber) {
+                        Text(say("Not pushed: “\(hold.title)” contains an access token (\(hold.kinds.joined(separator: ", ")))",
+                                 "Gönderilmedi: “\(hold.title)” içinde erişim anahtarı var (\(hold.kinds.joined(separator: ", ")))")).font(.rowStrong)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(say("Once pushed, it stays in the repository's history. If the token still works, revoke it first.",
+                                 "Gönderilirse reponun geçmişinde kalır. Anahtar hâlâ geçerliyse önce onu iptal edin."))
+                            .font(.note).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                        allow([hold], say("Push Anyway", "Yine de gönder"))
+                    }
+                }
+                if report.secrets.count > Self.most {
+                    notice("key.fill", Palette.amber) {
+                        Text(say("\(Texts.sessions(report.secrets.count - Self.most)) more with access tokens weren't pushed", "Erişim anahtarı içeren \(report.secrets.count - Self.most) oturum daha gönderilmedi")).font(.rowStrong)
+                        allow(report.secrets, say("Push All Anyway", "Hepsini yine de gönder"))
+                    }
+                }
                 if compact && report.forks.count > 1 {
                     notice("arrow.triangle.branch", Palette.amber) {
                         Text(say("\(report.forks.count) sessions diverged in two places", "\(report.forks.count) konuşma iki yerde ayrı ilerlemiş")).font(.rowStrong)
@@ -524,6 +542,14 @@ struct AttentionBlock: View {
             return say("\(group.paths.count) files in session \(String(group.owner.prefix(8))): \(group.reason) (e.g. \(group.paths[0]))",
                        "\(String(group.owner.prefix(8))) oturumunda \(group.paths.count) dosya: \(group.reason) (ör. \(group.paths[0]))")
         }
+    }
+
+    private static let most = 3
+
+    private func allow(_ holds: [SecretHold], _ title: String) -> some View {
+        Button(title) { model.allowSecrets(holds) }
+            .buttonStyle(.push(height: 22))
+            .disabled(!StatusText.canSync(model))
     }
 
     private func notice<Content: View>(_ symbol: String, _ color: Color, @ViewBuilder content: () -> Content) -> some View {

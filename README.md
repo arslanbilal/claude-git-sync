@@ -325,6 +325,9 @@ projects/_home-Projects-storefront/<session>.jsonl/000002-734003-Mac-mini
 
 ### Safety
 
+- Before anything is pushed, new messages and files are searched for access tokens of well-known services (GitHub, GitLab,
+  Anthropic, OpenAI, Stripe, AWS, Slack, npm) and for private keys. A session that holds one stays on this Mac until you
+  press **Push Anyway**; the other sessions sync as usual. This catches common formats, not every password.
 - Public repositories are refused. On GitHub the app checks that the repository is private; on other servers it
   checks that the repository can't be read without signing in. For an SSH address it asks the same server over HTTPS;
   if the server doesn't answer there, the app can't tell, so make sure yourself that the repository is private.
@@ -408,7 +411,7 @@ secrets of that environment. Installed apps pick up a new release on their own w
 ### Tests
 
 - `python3 -I scripts/trials/two_macs.py <empty folder>`: four simulated Macs and a local repository, 393 checks.
-- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 58 edge cases running in parallel, 1,382 checks.
+- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 59 edge cases running in parallel, 1,439 checks.
 - `python3 -I scripts/trials/other_host.py <empty folder>`: non-GitHub servers over real HTTP Git, 67 checks.
 - `scripts/trials/pencere/`: draws the window off-screen and takes screenshots; the pictures in this README come
   from it.
