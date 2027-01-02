@@ -175,6 +175,13 @@ struct SettingsPage: View {
                     .toggleStyle(SwitchStyle())
                     .help(say("Looks for a new release on GitHub and installs it when the app is idle", "GitHub'da yeni sürüm arar ve uygulama boştayken kurar"))
             }
+            option(say("Open at login", "Girişte aç")) {
+                Toggle(say("Open at login", "Girişte aç"), isOn: Binding(get: { model.opensAtLogin }, set: { model.setOpensAtLogin($0) }))
+                    .toggleStyle(SwitchStyle())
+                    .help(say("Opens in the menu bar, without the window, when you log in to this Mac", "Bu Mac'e giriş yapınca pencere açmadan menü çubuğunda açılır"))
+                    .onAppear { model.lookAtLoginItem() }
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.lookAtLoginItem() }
+            }
         }
     }
 

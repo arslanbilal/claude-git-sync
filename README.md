@@ -247,7 +247,8 @@ Claude's own prompt history still have it, so change that password too.
 
 - **General:** language (English or Türkçe) and appearance (System, Light, Dark). **Sync by itself** (off at first) syncs
   shortly after a Claude session closes and after the Mac wakes up, as long as no change is waiting to be applied.
-  **Update by itself** can be turned off.
+  **Update by itself** can be turned off. **Open at login** starts the app in the menu bar, without its window, when you
+  log in to the Mac.
 - **Repository:** the connected repository, with a lock when it is private. **Change…** lists your repositories
   created by Claude Git Sync and takes any address.
 - **Accounts:** hide an account from the table, the filters and the menus. Nothing is deleted and it keeps syncing.

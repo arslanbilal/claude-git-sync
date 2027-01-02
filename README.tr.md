@@ -251,7 +251,8 @@ eder; o parolayı da değiştirin.
 
 - **Genel:** dil (English ya da Türkçe) ve görünüm (Sistem, Açık, Koyu). **Kendiliğinden eşitle** (başta kapalı), bir
   Claude oturumu kapandıktan ve Mac uyandıktan kısa süre sonra eşitler; uygulanmayı bekleyen değişiklik varsa bekler.
-  **Kendiliğinden güncelle** kapatılabilir.
+  **Kendiliğinden güncelle** kapatılabilir. **Girişte aç**, Mac'e giriş yaptığınızda uygulamayı pencere açmadan menü
+  çubuğunda başlatır.
 - **Repo:** bağlı repo; gizliyse kilit simgesiyle. **Değiştir…** Claude Git Sync'in açtığı repolarınızı listeler ve
   her adresi kabul eder.
 - **Hesaplar:** bir hesabı tablodan, filtrelerden ve menülerden gizleyin. Hiçbir şey silinmez, eşitlenmeye devam eder.
