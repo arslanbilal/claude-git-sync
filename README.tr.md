@@ -373,8 +373,8 @@ Uygulamanın betikler ve sorun giderme için bir komut satırı kipi vardır:
 | `repos`, `inspect <repo>`, `set-remote <repo>`, `create-repo <repo>` | Repoları listeler, inceler, bağlar ya da oluşturur |
 | `update [install]` | GitHub'da yeni sürüm var mı bakar; varsa indirip imzasını denetler (`install`: uygulamanın yerine de kurar) |
 
-Komut satırı varsayılan olarak Türkçe yazar; komutun başına `CGS_LANG=en` eklerseniz eşitleme adımları ve hataların
-çoğu İngilizce olur.
+Komut satırı uygulamada seçili dilde yazar; tek bir komutun dilini değiştirmek için başına `CGS_LANG=en` ya da
+`CGS_LANG=tr` ekleyin.
 
 ## Kaynaktan derleme
 
@@ -412,7 +412,7 @@ olarak saklar. Kurulu uygulamalar yeni sürümü birkaç dakika içinde kendili�
 ### Denemeler
 
 - `python3 -I scripts/trials/two_macs.py <boş klasör>`: dört sahte Mac ve yerel bir repo, 393 denetim.
-- `python3 -I scripts/trials/edge_cases.py <boş klasör>`: aynı anda çalışan 56 uç durum, 1.363 denetim.
+- `python3 -I scripts/trials/edge_cases.py <boş klasör>`: aynı anda çalışan 57 uç durum, 1.371 denetim.
 - `python3 -I scripts/trials/other_host.py <boş klasör>`: gerçek HTTP Git üzerinden GitHub dışı sunucular, 67 denetim.
 - `scripts/trials/pencere/`: pencereyi ekran dışında çizer ve görüntü alır; bu README'deki görüntüler oradan gelir.
 
@@ -424,9 +424,6 @@ kendisi yapar).
 - Claude Git Sync, Claude Desktop'ın ve Claude Code'un kendi iç dosyalarını okur ve yazar. Bunlar herkese açık bir
   arayüz değildir; bir Claude güncellemesi onları değiştirebilir. Reponuz her sürümü saklar, ama uygulamayı bunu
   bilerek kullanın.
-- Çatallanan oturumun adına eklenen ek ("… (Mac-mini çatalı)") arayüz dili ne olursa olsun Türkçedir. Komut satırının
-  yardım metni ve çıktısının çoğu da `CGS_LANG=en` ile bile Türkçedir. Eşitleme reposuna konan README uygulamanın
-  dilini izler, commit iletileri İngilizcedir.
 - Uygulama aynı anda tek repoyla çalışır.
 - Claude'un açık olduğu hesaba yazmak ve hesap değiştirmek, Claude'un kapatılıp yeniden açılmasını gerektirir;
   istediğinizde uygulama bunu sizin yerinize yapar.

@@ -179,8 +179,8 @@ extension AppModel {
             model.samplePending = []
             model.pending = [:]
         case "sorunlu":
-            report.forks = [ForkNote(session: "s4", fork: "f4", name: name("r3") + " (Mac-mini çatalı)", keptLocal: true),
-                            ForkNote(session: "s5", fork: "f5", name: name("r5") + " (MacBook-Pro çatalı)", keptLocal: false)]
+            report.forks = [ForkNote(session: "s4", fork: "f4", name: name("r3") + say(" (Mac-mini fork)", " (Mac-mini çatalı)"), keptLocal: true),
+                            ForkNote(session: "s5", fork: "f5", name: name("r5") + say(" (MacBook-Pro fork)", " (MacBook-Pro çatalı)"), keptLocal: false)]
             report.problems = (0..<36).map { number in
                 let session = ["03dc37b2-fae7-4327-8e1a-bee04e849ba7", "1a29c609-33a3-47d4-8a95-82e75ff75146", "5c1e0b9a-1111-4222-8333-444455556666"][number % 3]
                 return "projects/_home-Projects-storefront/\(session)/subagents/agent-\(number).jsonl: "
@@ -219,7 +219,7 @@ extension AppModel {
             model.report = report
             model.remoteLook = .failed("git ls-remote: fatal: unable to access 'https://github.com/jordan/claude-sessions.git/': Could not resolve host: github.com")
         case "fork":
-            report.forks = [ForkNote(session: "s4", fork: "f4", name: name("r3") + " (Mac-mini çatalı)", keptLocal: true)]
+            report.forks = [ForkNote(session: "s4", fork: "f4", name: name("r3") + say(" (Mac-mini fork)", " (Mac-mini çatalı)"), keptLocal: true)]
             report.recordsAdded = 2
             report.recordsAppeared = 2
             report.needsRestart = true
