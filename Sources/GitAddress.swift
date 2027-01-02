@@ -69,6 +69,12 @@ struct GitAddress: Equatable {
         return (String(whole[..<at]), String(whole[whole.index(after: at)...]), String(after[cut...]))
     }
 
+    /// Who an SSH address signs in as, without a password.
+    var user: String? {
+        let whole = authority?.user ?? (scheme == "ssh" ? text.prefix { $0 != ":" }.lastIndex(of: "@").map { String(text[..<$0]) } : nil)
+        return whole.map { String($0.prefix { $0 != ":" }) }
+    }
+
     var isLocal: Bool { host == nil }
     var isWeb: Bool { scheme == "https" || scheme == "http" }
     var isGitHub: Bool { host.map { $0 == "github.com" || $0.hasSuffix(".github.com") } ?? false }
@@ -104,9 +110,28 @@ struct GitAddress: Equatable {
 
 enum Elsewhere {
     private static let seconds: TimeInterval = 20
+    // Many SSH servers have no web address at all; every sync would wait this long for one that drops the connection.
+    private static let guess: TimeInterval = 8
+
+    // An SSH address always signs in, so whether strangers can read the repo is asked at the server's web address instead.
+    static func publicURL(_ address: GitAddress) -> String? {
+        if let bare = address.bare { return bare }
+        guard address.scheme == "ssh", let host = address.host?.trimmingCharacters(in: CharacterSet(charactersIn: "[]")),
+              !host.hasPrefix("-"), address.user?.hasPrefix("-") != true else { return nil }
+        var name = host
+        // The host may be an alias from ~/.ssh/config, and its rules may depend on the user.
+        let config = ProcessInfo.processInfo.environment["CGS_SSH_CONFIG"].map { ["-F", $0] } ?? []
+        if let output = try? Shell.run("/usr/bin/ssh", config + ["-G", (address.user.map { $0 + "@" } ?? "") + host], check: false, timeout: 5),
+           let line = output.text.split(whereSeparator: \.isNewline).first(where: { $0.hasPrefix("hostname ") }) {
+            name = String(line.dropFirst(9))
+        }
+        var site = "https://" + (name.contains(":") ? "[\(name)]" : name)
+        if let trial = ProcessInfo.processInfo.environment["CGS_SSH_SITE"], !trial.isEmpty { site = trial }
+        return site + (address.path.hasPrefix("/") ? "" : "/") + address.path
+    }
 
     static func isOpen(_ address: GitAddress) -> Bool {
-        guard let bare = address.bare, let git = Shell.find("git") else { return false }
+        guard let url = publicURL(address), let git = Shell.find("git") else { return false }
         let files = FileManager.default
         let empty = files.temporaryDirectory.appendingPathComponent("claude-git-sync-anon-\(UUID().uuidString)", isDirectory: true)
         guard (try? files.createDirectory(at: empty, withIntermediateDirectories: true)) != nil else { return false }
@@ -115,8 +140,8 @@ enum Elsewhere {
             "HOME": empty.path, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C",
             "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
         ]
-        let arguments = ["-c", "credential.helper=", "-c", "http.emptyAuth=false", "ls-remote", "--heads", bare]
-        return (try? Shell.run(git, arguments, environment: environment, check: false, timeout: seconds))?.status == 0
+        let arguments = ["-c", "credential.helper=", "-c", "http.emptyAuth=false", "ls-remote", "--heads", url]
+        return (try? Shell.run(git, arguments, environment: environment, check: false, timeout: address.isWeb ? seconds : guess))?.status == 0
     }
 
     static func requirePrivate(_ address: GitAddress) throws {

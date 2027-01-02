@@ -325,7 +325,8 @@ projects/_home-Projects-storefront/<oturum>.jsonl/000002-734003-Mac-mini
 ### Güvenlik
 
 - Herkese açık repolar kabul edilmez. GitHub'da reponun gizli olduğuna bakılır; başka sunucularda reponun giriş
-  yapmadan okunamadığına bakılır.
+  yapmadan okunamadığına bakılır. SSH adresinde aynı sunucuya HTTPS üzerinden sorulur; sunucu orada yanıt vermezse
+  uygulama bunu bilemez, reponun gizli olduğundan siz emin olun.
 - Repo bir yedektir: her eşitleme yeni bir commit ekler, zorla gönderme yapılmaz ve ondan hiçbir şey kendiliğinden
   silinmez. Tek istisna, sizin onayladığınız **Her yerden sil…**'dir; o da veriyi yalnız son hâlden kaldırır,
   geçmişten değil.
@@ -408,7 +409,7 @@ olarak saklar. Kurulu uygulamalar yeni sürümü birkaç dakika içinde kendili�
 
 - `python3 -I scripts/trials/two_macs.py <boş klasör>`: dört sahte Mac ve yerel bir repo, 393 denetim.
 - `python3 -I scripts/trials/edge_cases.py <boş klasör>`: aynı anda çalışan 55 uç durum, 1.342 denetim.
-- `python3 -I scripts/trials/other_host.py <boş klasör>`: gerçek HTTP Git üzerinden GitHub dışı sunucular, 54 denetim.
+- `python3 -I scripts/trials/other_host.py <boş klasör>`: gerçek HTTP Git üzerinden GitHub dışı sunucular, 67 denetim.
 - `scripts/trials/pencere/`: pencereyi ekran dışında çizer ve görüntü alır; bu README'deki görüntüler oradan gelir.
 
 Belirli bir derlemeyi denemek için `CGS_BINARY` değişkenine uygulamanın dosyasını verin (`scripts/release.sh` bunu

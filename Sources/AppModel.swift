@@ -777,7 +777,7 @@ final class AppModel: ObservableObject {
         let remote = settings.remote
         guard let name = settings.githubName else {
             repository = nil
-            guard let address = settings.address, address.isWeb else { return }
+            guard let address = settings.address, !address.isLocal else { return }
             DispatchQueue.global(qos: .utility).async {
                 let open = Elsewhere.isOpen(address)
                 DispatchQueue.main.async {
