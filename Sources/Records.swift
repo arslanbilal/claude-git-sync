@@ -611,7 +611,7 @@ struct RecordSync {
             let id = Forker.identifier("record-fork:\(original):\(loser)")
             let forkPath = "\(Layout.recordsRoot)/\(account)/\(organization)/local_\(id).json"
             let title = (source["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? String(loser.prefix(8))
-            var name = "\(title) (\(host) çatalı)"
+            var name = say("\(title) (\(host) fork)", "\(title) (\(host) çatalı)")
             if let data = contents[forkPath], let known = RecordRules.decode(data)?["title"] as? String {
                 name = known
             } else if let known = local[forkPath]?.object["title"] as? String {
@@ -862,7 +862,7 @@ struct RecordSync {
                         snapshot(stamp)
                         do {
                             let source = remoteWins ? record.object : RecordRules.localized(incoming, home: paths.home)
-                            let host = remoteWins ? context.host : (parts.last?.host ?? "öteki Mac")
+                            let host = remoteWins ? context.host : (parts.last?.host ?? say("other Mac", "öteki Mac"))
                             if let note = try fork(source, original: identity.session, loser: loser, winner: remoteWins ? incoming : record.object,
                                                    folder: folder, account: identity.account, organization: identity.organization, host: host, keptLocal: !remoteWins) {
                                 notes.append(note)

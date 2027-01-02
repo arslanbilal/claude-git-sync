@@ -2216,6 +2216,129 @@ def fork_parent(base):
     print("E55 başlatanı silinmiş çatal, Claude'daki gibi çatallandığı oturumun altında görünür: tamam")
 
 
+def updates(base):
+    a, = fresh(base, "MacA")
+    newer = lambda candidate, current: a.cli("newer", candidate, current).strip() == "true"
+    for candidate, current in (("0.1.10", "0.1.9"), ("0.2", "0.1.99"), ("1.0.0", "0.9.9"), ("0.1.1", "0.1")):
+        check(newer(candidate, current) and not newer(current, candidate), f"{candidate}, {current} sürümünden yeni sayılmalı, tersi sayılmamalı")
+    for same in (("0.1.4", "0.1.4"), ("0.1", "0.1.0"), ("bozuk", "0.0.0")):
+        check(not newer(*same), f"yeni sayılmamalı: {same}")
+    done = subprocess.run([str(BINARY), "--cli", "update", "install", "--root", str(a.root), "--home", a.home], capture_output=True, text=True,
+                          env={**os.environ, "CGS_UPDATE_VERSION": "99.0.0", "CGS_UPDATE_URL": f"file://{base}/yok.dmg"})
+    check(done.returncode != 0 and "Developer ID" in done.stderr + done.stdout, f"imzasız derleme kendini güncellememeli: {done.returncode} {done.stdout}{done.stderr}")
+    check(not (a.state / "update").exists(), "imzasız derleme hiçbir şey indirmemeli")
+    print("E56 güncelleme: sürüm karşılaştırması ve imzasız derlemenin reddi: tamam")
+
+
+def english(base):
+    os.environ["CGS_LANG"] = "en"
+    turkish = lambda text: sorted(set(text) & set("çğışöüÇĞİŞÖÜ"))
+    a, b = fresh(base, "MacA", "MacB")
+    shown = subprocess.run([str(BINARY), "--cli"], capture_output=True, text=True).stdout
+    check(shown.startswith("Usage:") and not turkish(shown), f"yardım metni İngilizce olmalı: {turkish(shown)}")
+    start(a, S1, U1, title="Plan")
+    a.sync()
+    b.sync()
+    a.append(a.transcript(demo(a), S1), lines("alfa", 3, day=9))
+    b.append(b.transcript(demo(b), S1), lines("beta", 3, day=5))
+    a.sync()
+    done = run(b, "sync")
+    check(done.returncode == 0 and not turkish(done.stdout + done.stderr), f"eşitleme çıktısında Türkçe kalmamalı: {done.stdout} {done.stderr}")
+    check(f"Plan ({b.host} fork)" in done.stdout, f"çatalın adı İngilizce olmalı: {done.stdout}")
+    done = run(b, "accounts")
+    check(done.returncode == 0 and "2 sessions" in done.stdout and "oturum" not in done.stdout, f"hesap listesi İngilizce olmalı: {done.stdout} {done.stderr}")
+    print("E57 İngilizce seçiliyken komut satırı ve çatalın adı İngilizce: tamam")
+
+
+def old_copies(base):
+    a, = fresh(base, "MacA")
+    start(a, S1, U1)
+    stamp = lambda days: time.strftime("%Y-%m-%d_%H%M%S", time.localtime(time.time() - days * 86400))
+    old, recent = stamp(31), stamp(29)
+    folders = [a.state / "trash", a.state / "trash" / "purged", a.state / "snapshots", a.state / "removed"]
+    for folder in folders:
+        for name in (old, recent, "2020-01-01", "notlarim"):
+            a.write(folder / name / "dosya", b"x")
+    loose, link = folders[0] / stamp(32), folders[2] / stamp(33)
+    a.write(loose, b"x")
+    link.symlink_to(folders[3])
+    a.sync()
+    check("kopyası: 3" in a.cli("copies"), "30 günden eski kopyalar sayılmalı")
+    check(all((folder / old).exists() for folder in folders), "eşitleme ve sayma hiçbir kopyayı silmemeli")
+    check("3 silindi, 0 silinemedi" in a.cli("copies", "delete"), "istenince eski kopyalar silinmeli")
+    check(not any((folder / old).exists() for folder in folders[:3]), "30 günden eski güvenlik kopyaları silinmeli")
+    check(all((folder / name).exists() for folder in folders for name in (recent, "2020-01-01", "notlarim")), "yenilere ve adı zaman damgası olmayanlara dokunulmamalı")
+    check(loose.is_file() and link.is_symlink(), "zaman damgası adlı dosya ve kısayollara dokunulmamalı")
+    check((folders[3] / old).exists(), "hesaplardan çıkarılan oturumların kayıtlarına dokunulmamalı")
+    print("E58 eski güvenlik kopyaları yalnız istenince silinir: tamam")
+
+
+def secrets(base):
+    a, b = fresh(base, "MacA", "MacB")
+    # Built here so that no line of this file looks like a real token.
+    body = "aB3dE5fG7hJ9kL2mN4pQ6rS8tU1vW3xY5zA7bC9dE2fG4hJ6kM8nP"
+    token = lambda prefix, size=36: "".join(prefix) + body[:size]
+    say = lambda text: json.dumps({"type": "user", "message": {"role": "user", "content": text}, "timestamp": "2026-12-02T10:00:00.000Z"}).encode() + b"\n"
+    start(a, S1, U1, title="Anahtarlı")
+    start(a, S2, U2, title="Temiz")
+    first = token(["gh", "p_"])
+    a.append(a.transcript(demo(a), S1), say("anahtar:\n" + first + "\nbunu kullan"))
+    a.append(a.transcript(demo(a), S2), say(" ".join(["gh" + "p_" + "x" * 36, "AKIA" + "IOSFODNN7EXAMPLE", "sk-" + "ant-...", "Zm9v" + "AKIA" + "Q3EGR7TZJ2WX5NBV", "glp" + "at-kisa"])))
+    report = a.sync(expect=1)
+    check([(h["session"], h["title"], h["kinds"]) for h in report["secrets"]] == [(S1, "Anahtarlı", ["GitHub"])], f"yalnız anahtarlı oturum bekletilmeli: {report['secrets']}")
+    names = tree(base)
+    check(not any(S1 in n or f"desktop/{ACCOUNT}/{ORGANIZATION}/local_{U1}" in n for n in names) and any(S2 in n for n in names), "anahtarlı oturumun dökümü ve kaydı gitmemeli, öteki gitmeli")
+    check(not report["problems"], f"bekletme sorun sayılmamalı: {report['problems']}")
+    for path in a.state.iterdir():
+        check(not path.is_file() or first.encode() not in path.read_bytes(), f"anahtar uygulamanın dosyalarına yazılmamalı: {path.name}")
+    check("Anahtarlı" in a.cli("sync", expect=1), "bekletilen oturum komut satırında yazmalı")
+    a.cli("allow-secrets", S2, expect=1)
+    a.cli("allow-secrets", S1)
+    a.sync()
+    b.sync()
+    check(b.transcript(demo(b), S1).read_bytes() == a.transcript(demo(a), S1).read_bytes(), "izin verilince oturum gitmeli")
+    a.append(a.transcript(demo(a), S1), say("yine " + first))
+    a.sync()
+
+    before = tree(base)
+    kinds = {"GitHub": token(["github", "_pat_"], 53) + "_" + body[:10], "GitLab": token(["glp", "at-"], 20), "Anthropic": token(["sk-", "ant-"], 48),
+             "OpenAI": token(["sk-", "proj-"], 48), "Stripe": token(["sk_", "live_"], 24), "AWS": "AK" + "IA" + "Q3EGR7TZJ2WX5NBV", "Slack": token(["xo", "xb-"], 30),
+             "npm": token(["np", "m_"]), "SSH/TLS": "-----BEGIN " + "OPENSSH PRIVATE KEY-----\n" + body + "\n" + body[::-1] + "\n-----END OPENSSH PRIVATE KEY-----"}
+    a.write(a.projects / demo(a) / S2 / "tool-results" / "cikti.txt", "\n".join(kinds.values()).encode())
+    a.append(a.transcript(demo(a), S1), lines("temiz", 1, day=3))
+    report = a.sync(expect=1)
+    check([h["session"] for h in report["secrets"]] == [S2] and report["secrets"][0]["kinds"] == sorted(kinds), f"her tür tanınmalı, yan dosyalara da bakılmalı: {report['secrets']}")
+    check(sorted(n for n in tree(base) if S2 in n) == sorted(n for n in before if S2 in n), "bekletilen oturumun repodaki hâli olduğu gibi kalmalı")
+    (a.projects / demo(a) / S2 / "tool-results" / "cikti.txt").write_text("temiz")
+    check(a.sync()["secrets"] == [], "anahtar dosyadan silinince oturum kendiliğinden gitmeli")
+
+    side = a.projects / demo(a) / S2 / "tool-results"
+    a.write(side / "kisa.txt", ("-----BEGIN " + "PRIVATE KEY-----\n" + "MC4CAQAwBQYDK2VwBCIEI" + body[:43] + "\n-----END PRIVATE KEY-----").encode())
+    check([h["kinds"] for h in a.sync(expect=1)["secrets"]] == [["SSH/TLS"]], "64 karakterlik Ed25519 anahtarı da tanınmalı")
+    (side / "kisa.txt").unlink()
+    second = token(["gh", "o_"])
+    a.write(side / "yarim.txt", second[:20].encode())
+    check(a.sync()["secrets"] == [], "yarım anahtar bekletilmemeli")
+    a.append(side / "yarim.txt", second[20:].encode())
+    check([h["kinds"] for h in a.sync(expect=1)["secrets"]] == [["GitHub"]], "iki eşitlemede tamamlanan anahtar da tanınmalı")
+    (side / "yarim.txt").unlink()
+    a.rewrite(U2, promptAppendSnapshot=second)
+    check([h["session"] for h in a.sync(expect=1)["secrets"]] == [S2], "hesaba özel alandaki anahtar da oturumunu bekletmeli")
+    a.rewrite(U2, drop=("promptAppendSnapshot",))
+    start(a, S3, U3, title="ad " + second, priorCliSessionIds=[S4])
+    a.write(a.transcript(demo(a), S4), lines("onceki", 3))
+    report = a.sync(expect=1)
+    check([(h["session"], h["title"]) for h in report["secrets"]] == [(S3, S3[:8])], f"adındaki anahtar gösterilmemeli: {[h['session'] for h in report['secrets']]}")
+    check(not any(x in n for n in tree(base) if "/origins/" not in n for x in (S3, S4, U3)), "bekletilen oturumun önceki dökümleri de gitmemeli")
+    for path in a.state.iterdir():
+        check(not path.is_file() or second.encode() not in path.read_bytes(), f"addaki anahtar uygulamanın dosyalarına yazılmamalı: {path.name}")
+    a.rewrite(U3, title="Temiz ad")
+    check(a.sync()["secrets"] == [], "ad değişince oturum gitmeli")
+    b.sync()
+    quiet(a, b)
+    print("E59 içinde erişim anahtarı olan oturum sorulmadan gönderilmez, izin verilince gider: tamam")
+
+
 def kept_here(base):
     a, b = fresh(base, "MacA", "MacB")
     family(a)
@@ -2343,14 +2466,14 @@ def kept_here(base):
     b.sync()
     check(all(talks(mac, n) == text(said) for mac in (a, b) for n in (6, 8)), "geri alınınca kesme uygulanmalı")
     quiet(a, b)
-    print("E56 bu Mac'te tutulan oturum ve klasör: ne gider ne iner, repodaki kalır, geri alınınca kaldığı yerden sürer: tamam")
+    print("E60 bu Mac'te tutulan oturum ve klasör: ne gider ne iner, repodaki kalır, geri alınınca kaldığı yerden sürer: tamam")
 
 
 SCENARIOS = [recreated, foreign, detached, cleared, deleted_then_added, new_mac, case_variant, addresses,
              recreated_other_first, lost_index, branches, readme_only, rewritten, conversation_accounts,
              held_twice, restored_copy, lost_base, archive_group, two_organizations, later_wins,
              kept_on_cleared, unrelated, fields_with_progress, look, old_report, stopped, flaky_push, aliased, preview, linked, missing_folders, unknown_origin, archive_from_app, purge_disk, purge_all,
-             short_side, no_transcript, whole_session, closed_ahead, pinned, quiet_lines, session_marks, live_fork, purge_unseen, pin_order, rewound, versions, family_pin, contained, context_use, archived_section, many_moves, many_purged, hidden_account, fork_parent, kept_here]
+             short_side, no_transcript, whole_session, closed_ahead, pinned, quiet_lines, session_marks, live_fork, purge_unseen, pin_order, rewound, versions, family_pin, contained, context_use, archived_section, many_moves, many_purged, hidden_account, fork_parent, updates, english, old_copies, secrets, kept_here]
 
 
 def main():

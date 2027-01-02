@@ -12,6 +12,8 @@ struct Upload {
     var size: Int64
     var mtime: Int64
     var archived: Bool? = nil
+    /// The hash of every part searched for access tokens, by offset; only those very bytes may be pushed.
+    var searched: [Int64: String] = [:]
 
     var bytes: Int64 { end - offset }
     var isBare: Bool { file == nil && data == nil && links.isEmpty }

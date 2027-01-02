@@ -151,6 +151,7 @@ struct SyncReport: Codable {
     var conflicts: [String] = []
     var live: [String] = []
     var problems: [String] = []
+    var secrets: [SecretHold] = []
     var needsRestart = false
     var sent: [String: Int64] = [:]
     var received: [String: Int64] = [:]
@@ -443,7 +444,7 @@ final class SyncEngine {
         if let name = settings.githubName {
             enter(.checking)
             try GitHub.requireUsable(name)
-        } else if let address = settings.address, address.isWeb {
+        } else if let address = settings.address, !address.isLocal {
             enter(.checking)
             try Elsewhere.requirePrivate(address)
         }
@@ -575,6 +576,7 @@ final class SyncEngine {
         report.recordsShared = 0
         report.removalsWaiting = 0
         report.cutsWaiting = 0
+        report.secrets = []
         enter(.reading)
         var tip = try git.fetchTip()
         if options.dryRun {
@@ -807,7 +809,7 @@ final class SyncEngine {
                 again = true
             } else {
                 failed.insert(item.path)
-                report.problems.append(say("couldn't be written", "\(item.path): \(writer.failure ?? "yazılamadı")"))
+                report.problems.append("\(item.path): \(writer.failure ?? say("couldn't be written", "yazılamadı"))")
             }
         }
         try index.save(paths.indexFile)
@@ -845,6 +847,7 @@ final class SyncEngine {
         uploads += try VersionSync(paths: paths, layout: layout).run(remote: remote, git: git, host: options.host)
         uploads += try HiddenAccounts(paths: paths).run(remote: remote, git: git, layout: layout)
         uploads += SessionMarks(paths: paths, layout: layout).run(remote: remote, host: options.host, skip: purgedSessions.union(kept))
+        try holdSecrets(&uploads, except: Set(cutting.uploads.map(\.path)), &report)
         for request in requests {
             for id in request.ids where remote[Purger.markerPath(id, request.scope)] == nil {
                 let data = Purger.content(request, id: id, host: options.host)
@@ -879,6 +882,71 @@ final class SyncEngine {
             index.pinOrder = settledOrder
         }
         return pushed && !again
+    }
+
+    /// Drops everything about to be pushed for a session whose new content holds an access token the user hasn't allowed.
+    private func holdSecrets(_ uploads: inout [Upload], except: Set<String>, _ report: inout SyncReport) throws {
+        let records = RecordSync(paths: paths, layout: layout)
+        let own = Array(records.loadParked().values) + Array(records.load().values)
+        var talks: [String: Set<String>] = [:]
+        for record in own {
+            if let session = RecordSync.identity(record.path)?.session { talks[session, default: []].formUnion(RecordRules.transcripts(record.object)) }
+        }
+        let owners = { [layout, talks] (upload: Upload) -> [String] in
+            guard !except.contains(upload.path) else { return [] }
+            if let session = layout.session(of: upload.path) { return [session] }
+            if let session = SessionMarks.session(of: upload.path) { return talks[session].map(Array.init) ?? ["local_" + session] }
+            guard RecordSync.identity(upload.path) != nil, let object = upload.data.flatMap(RecordRules.decode) else { return [] }
+            return RecordRules.transcripts(object)
+        }
+        let allowed = AllowedSecrets(paths: paths).marks()
+        var held: [String: Set<Secrets.Finding>] = [:]
+        var unread = Set<String>()
+        for index in uploads.indices {
+            let upload = uploads[index]
+            let ids = owners(upload)
+            guard !ids.isEmpty else { continue }
+            try stopper.check()
+            do {
+                let found = try Secrets.find(&uploads[index], parts: jobs(for: [upload]).map { ($0.offset, $0.length) }).filter { !allowed.contains($0.mark) }
+                if !found.isEmpty { ids.forEach { held[$0, default: []].formUnion(found) } }
+            } catch {
+                unread.insert(upload.path)
+                report.problems.append(say("\(upload.path): changed while being read; it will be pushed in the next sync", "\(upload.path): okunurken değişti, sonraki eşitlemede gönderilecek"))
+            }
+        }
+        guard !held.isEmpty || !unread.isEmpty else { return }
+        // A session keeps every transcript it went through; none of them goes without the others.
+        var stopped = Set(held.keys)
+        var count = 0
+        while count < stopped.count {
+            count = stopped.count
+            for record in own {
+                let ids = RecordRules.transcripts(record.object)
+                if !stopped.isDisjoint(with: ids) { stopped.formUnion(ids) }
+            }
+        }
+        let before = uploads.reduce(Int64(0)) { $0 + $1.bytes }
+        uploads.removeAll { unread.contains($0.path) || !stopped.isDisjoint(with: owners($0)) }
+        let dropped = before - uploads.reduce(Int64(0)) { $0 + $1.bytes }
+        update { $0.uploadTotal = max($0.uploadDone, $0.uploadTotal - dropped) }
+        var titles: [String: String] = [:]
+        var lead: [String: String] = [:]
+        for record in own {
+            let ids = RecordRules.transcripts(record.object)
+            for id in ids {
+                lead[id] = ids[0]
+                titles[id] = record.object["title"] as? String
+            }
+        }
+        for (session, ids) in Dictionary(grouping: held.keys, by: { lead[$0] ?? $0 }).sorted(by: { $0.key < $1.key }) {
+            let found = ids.reduce(into: Set<Secrets.Finding>()) { $0.formUnion(held[$1] ?? []) }
+            // The title itself may hold the token.
+            let title = titles[session].flatMap { Secrets.find(Data($0.utf8)).isEmpty ? $0 : nil }
+            let hold = SecretHold(session: session, title: title ?? String(session.prefix(8)), kinds: Set(found.map(\.kind)).sorted(), marks: found.map(\.mark).sorted())
+            report.secrets.append(hold)
+            Log.write(say("not pushed, holds an access token: \(session) · \(hold.kinds.joined(separator: ", "))", "gönderilmedi, içinde erişim anahtarı var: \(session) · \(hold.kinds.joined(separator: ", "))"))
+        }
     }
 
     private func transfer(_ downloads: [Download], _ git: GitStore, trash: URL, saved: () throws -> Void = {},
@@ -934,7 +1002,7 @@ final class SyncEngine {
                 if writer.received == item.wanted.count {
                     writers[position] = nil
                     let entry = writer.finish(trash: trash)
-                    if entry == nil { Log.write(say("unknown reason", "yazılamadı: \(item.path) · \(writer.failure ?? "bilinmeyen neden")")) }
+                    if entry == nil { Log.write(say("couldn't be written: \(item.path) · \(writer.failure ?? "unknown reason")", "yazılamadı: \(item.path) · \(writer.failure ?? "bilinmeyen neden")")) }
                     each(item, entry, writer)
                 }
             }
@@ -1165,7 +1233,7 @@ final class SyncEngine {
             } else {
                 failed.insert(item.path)
                 report.conflicts.append(item.path)
-                report.problems.append(say("the other version couldn't be downloaded", "\(item.path): \(writer.failure ?? "öteki sürüm indirilemedi")"))
+                report.problems.append("\(item.path): \(writer.failure ?? say("the other version couldn't be downloaded", "öteki sürüm indirilemedi"))")
             }
         }
         for item in items {
@@ -1235,7 +1303,7 @@ final class SyncEngine {
                         try? FileManager.default.removeItem(at: incoming)
                     }
                     guard FileOps.info(forkURL.path)?.size == item.parts.totalLength else { throw Failure(say("the fork file couldn't be written", "çatal dosyası yazılamadı")) }
-                    let origin = item.parts.last?.host ?? "öteki Mac"
+                    let origin = item.parts.last?.host ?? say("other Mac", "öteki Mac")
                     let contents = try forker.remoteRecords(session: session, remote: remote, git: git)
                     name = try forker.writeRecords(session: session, fork: fork, host: origin, incoming: contents)
                     let tail = Array(item.parts.dropFirst(item.matched)).totalLength
@@ -1250,7 +1318,7 @@ final class SyncEngine {
                     uploads.append(Upload(path: item.path, file: item.file.url, data: nil, offset: item.offset, end: max(end, item.offset), kept: common, removes: item.parts.dropFirst(item.matched).map(\.name), size: item.file.size, mtime: item.file.mtime))
                     localAhead.insert(session)
                 }
-                if name.isEmpty { name = "\(session.prefix(8)) çatalı" }
+                if name.isEmpty { name = say("\(session.prefix(8)) fork", "\(session.prefix(8)) çatalı") }
                 if heldHere(session) {
                     report.needsRestart = true
                     report.recordsAppeared += 1
@@ -1378,7 +1446,7 @@ final class SyncEngine {
         try FileOps.ensureDirectory(paths.state)
         let lock = try FileLock(paths.lockFile, wait: 15)
         defer { lock.release() }
-        if let address = settings.address, address.isWeb { try Elsewhere.requirePrivate(address) }
+        if let address = settings.address, !address.isLocal { try Elsewhere.requirePrivate(address) }
         let git = try GitStore(paths: paths, remote: settings.remoteURL, host: options.host)
         try git.prepare()
         _ = try ensureTemplate(git, try git.fetchTip(), known: nil)
@@ -1442,6 +1510,7 @@ final class SyncEngine {
                             content = try? FileOps.read(file, offset: job.offset, length: job.length)
                         }
                         let oid = content.map(GitHash.blob) ?? ""
+                        if let searched = source.searched[job.offset], searched != oid { content = nil }
                         guardLock.lock()
                         loaded[slot] = content
                         oids[slot] = oid

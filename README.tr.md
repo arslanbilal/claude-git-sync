@@ -66,6 +66,7 @@ Uygulama kendini güncel tutar. Açılınca, Mac uykudan uyanınca ve beş dakik
 Varsa indirir, aynı geliştiricinin imzasını taşıdığını ve Apple'ın onayından geçtiğini denetler; eşitleme sürmüyorken,
 uygulanmayı bekleyen bir değişiklik yokken ve siz pencereyi kullanmıyorken kurar, sonra yeniden açılır. Önceki sürüm
 `~/.local/share/claude-git-sync/update/previous/` içinde durur. Kendi derlediğiniz uygulama kendini güncellemez.
+Güncellemeyi kendiniz yapmak isterseniz Ayarlar'da **Kendiliğinden güncelle**'yi kapatın.
 
 Ya da [Homebrew](https://brew.sh) ile kurun:
 
@@ -252,13 +253,17 @@ eder; o parolayı da değiştirin.
 
 <p align="center"><img src="docs/screenshots/tr/settings.png" alt="Ayarlar: dil, görünüm, repo, hesaplar, Mac'ler ve sorun giderme" width="880"></p>
 
-- **Genel:** dil (English ya da Türkçe) ve görünüm (Sistem, Açık, Koyu).
+- **Genel:** dil (English ya da Türkçe) ve görünüm (Sistem, Açık, Koyu). **Kendiliğinden eşitle** (başta kapalı), bir
+  Claude oturumu kapandıktan ve Mac uyandıktan kısa süre sonra eşitler; uygulanmayı bekleyen değişiklik varsa bekler.
+  **Kendiliğinden güncelle** kapatılabilir. **Girişte aç**, Mac'e giriş yaptığınızda uygulamayı pencere açmadan menü
+  çubuğunda başlatır.
 - **Repo:** bağlı repo; gizliyse kilit simgesiyle. **Değiştir…** Claude Git Sync'in açtığı repolarınızı listeler ve
   her adresi kabul eder.
 - **Hesaplar:** bir hesabı tablodan, filtrelerden ve menülerden gizleyin. Hiçbir şey silinmez, eşitlenmeye devam eder.
 - **Mac'ler:** her Mac'in son eşitlediği uygulama sürümü.
 - **Sorun giderme:** günlükler (her eşitlemenin her adımı, 14 gün tutulur) ve güvenlik kopyaları (eşitlemenin yerine
-  yenisini koyduğu dosyalar ve Claude'un oturum kayıtlarının değişmeden önceki anlık görüntüleri).
+  yenisini koyduğu dosyalar ve Claude'un oturum kayıtlarının değişmeden önceki anlık görüntüleri). **Eskileri sil…**
+  30 günden eski kaç kopya olduğunu gösterir, onaylarsanız siler.
 
 ### Menü çubuğu
 
@@ -328,13 +333,18 @@ projects/_home-Projects-storefront/<oturum>.jsonl/000002-734003-Mac-mini
 
 ### Güvenlik
 
+- Bir şey gönderilmeden önce yeni mesaj ve dosyalarda bilinen servislerin erişim anahtarları (GitHub, GitLab, Anthropic,
+  OpenAI, Stripe, AWS, Slack, npm) ve özel anahtarlar aranır. İçinde bunlardan biri olan oturum, siz **Yine de gönder**'e
+  basana kadar bu Mac'te kalır; ötekiler her zamanki gibi eşitlenir. Bu, bilinen biçimleri yakalar, her parolayı değil.
 - Herkese açık repolar kabul edilmez. GitHub'da reponun gizli olduğuna bakılır; başka sunucularda reponun giriş
-  yapmadan okunamadığına bakılır.
+  yapmadan okunamadığına bakılır. SSH adresinde aynı sunucuya HTTPS üzerinden sorulur; sunucu orada yanıt vermezse
+  uygulama bunu bilemez, reponun gizli olduğundan siz emin olun.
 - Repo bir yedektir: her eşitleme yeni bir commit ekler, zorla gönderme yapılmaz ve ondan hiçbir şey kendiliğinden
   silinmez. Tek istisna, sizin onayladığınız **Her yerden sil…**'dir; o da veriyi yalnız son hâlden kaldırır,
   geçmişten değil.
 - Uygulama oturum kayıtlarını değiştirmeden önce anlık görüntülerini alır; yerine yenisini koyduğu dosyalar bir çöp
-  klasörüne gider. İkisi de `~/.local/share/claude-git-sync/` içindedir ve Ayarlar'dan açılır.
+  klasörüne gider. İkisi de `~/.local/share/claude-git-sync/` içindedir ve Ayarlar'dan açılır. Kendiliğinden hiç
+  silinmezler; yalnız siz Ayarlar'dan isterseniz silinirler.
 - Uygulama Claude'un ayar dosyasına hiçbir zaman yazmaz; yalnız okur.
 - Başka bir Mac'te başlayan bir oturumun proje klasörü burada yoksa klasör boş olarak açılır; böylece Claude size klasör
   seçtirmek yerine oturumu açar.
@@ -372,7 +382,8 @@ Uygulamanın betikler ve sorun giderme için bir komut satırı kipi vardır:
 | `repos`, `inspect <repo>`, `set-remote <repo>`, `create-repo <repo>` | Repoları listeler, inceler, bağlar ya da oluşturur |
 | `update [install]` | GitHub'da yeni sürüm var mı bakar; varsa indirip imzasını denetler (`install`: uygulamanın yerine de kurar) |
 
-Komut satırı varsayılan olarak Türkçe yazar; İngilizce iletiler için komutun başına `CGS_LANG=en` ekleyin.
+Komut satırı uygulamada seçili dilde yazar; tek bir komutun dilini değiştirmek için başına `CGS_LANG=en` ya da
+`CGS_LANG=tr` ekleyin.
 
 ## Kaynaktan derleme
 
@@ -410,8 +421,8 @@ olarak saklar. Kurulu uygulamalar yeni sürümü birkaç dakika içinde kendili�
 ### Denemeler
 
 - `python3 -I scripts/trials/two_macs.py <boş klasör>`: dört sahte Mac ve yerel bir repo, 393 denetim.
-- `python3 -I scripts/trials/edge_cases.py <boş klasör>`: aynı anda çalışan 56 uç durum, 1.425 denetim.
-- `python3 -I scripts/trials/other_host.py <boş klasör>`: gerçek HTTP Git üzerinden GitHub dışı sunucular, 54 denetim.
+- `python3 -I scripts/trials/edge_cases.py <boş klasör>`: aynı anda çalışan 60 uç durum, 1.522 denetim.
+- `python3 -I scripts/trials/other_host.py <boş klasör>`: gerçek HTTP Git üzerinden GitHub dışı sunucular, 67 denetim.
 - `scripts/trials/pencere/`: pencereyi ekran dışında çizer ve görüntü alır; bu README'deki görüntüler oradan gelir.
 
 Belirli bir derlemeyi denemek için `CGS_BINARY` değişkenine uygulamanın dosyasını verin (`scripts/release.sh` bunu
@@ -422,9 +433,6 @@ kendisi yapar).
 - Claude Git Sync, Claude Desktop'ın ve Claude Code'un kendi iç dosyalarını okur ve yazar. Bunlar herkese açık bir
   arayüz değildir; bir Claude güncellemesi onları değiştirebilir. Reponuz her sürümü saklar, ama uygulamayı bunu
   bilerek kullanın.
-- Verinize yazılan birkaç metin arayüz dili ne olursa olsun Türkçedir: çatallanan oturumun adına eklenen ek
-  ("… (Mac-mini çatalı)"), eşitleme reposuna konan README ve commit iletileri. Komut satırının yardım metni de
-  Türkçedir.
 - Uygulama aynı anda tek repoyla çalışır.
 - Claude'un açık olduğu hesaba yazmak ve hesap değiştirmek, Claude'un kapatılıp yeniden açılmasını gerektirir;
   istediğinizde uygulama bunu sizin yerinize yapar.
