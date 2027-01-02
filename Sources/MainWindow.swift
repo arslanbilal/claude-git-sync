@@ -165,6 +165,16 @@ struct SettingsPage: View {
             option(say("Appearance", "Görünüm")) {
                 Segments(items: Theme.allCases.map { .init(value: $0, title: $0.title) }, selection: model.theme, height: 24, inset: 14) { model.theme = $0 }
             }
+            option(say("Sync by itself", "Kendiliğinden eşitle")) {
+                Toggle(say("Sync by itself", "Kendiliğinden eşitle"), isOn: $model.syncsByItself)
+                    .toggleStyle(SwitchStyle())
+                    .help(say("Syncs when a Claude session closes and when the Mac wakes up", "Bir Claude oturumu kapanınca ve Mac uyanınca eşitler"))
+            }
+            option(say("Update by itself", "Kendiliğinden güncelle")) {
+                Toggle(say("Update by itself", "Kendiliğinden güncelle"), isOn: $model.updatesByItself)
+                    .toggleStyle(SwitchStyle())
+                    .help(say("Looks for a new release on GitHub and installs it when the app is idle", "GitHub'da yeni sürüm arar ve uygulama boştayken kurar"))
+            }
             option(say("Open at login", "Girişte aç")) {
                 Toggle(say("Open at login", "Girişte aç"), isOn: Binding(get: { model.opensAtLogin }, set: { model.setOpensAtLogin($0) }))
                     .toggleStyle(SwitchStyle())

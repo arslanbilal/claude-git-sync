@@ -65,7 +65,8 @@ The app is signed with a Developer ID certificate and notarized by Apple, so it 
 It keeps itself up to date. When it starts, when the Mac wakes and every five minutes it looks for a new release on
 GitHub. It downloads it, checks that it is signed by the same developer and notarized by Apple, and installs it when no
 sync is running, no change is waiting to be applied and you aren't using the window; then it opens again. The previous
-version is kept in `~/.local/share/claude-git-sync/update/previous/`. Builds you make yourself don't update themselves.
+version is kept in `~/.local/share/claude-git-sync/update/previous/`. Builds you make yourself don't update themselves. Turn off
+**Update by itself** in Settings to update on your own.
 
 Or install it with [Homebrew](https://brew.sh):
 
@@ -244,8 +245,10 @@ Claude's own prompt history still have it, so change that password too.
 
 <p align="center"><img src="docs/screenshots/en/settings.png" alt="Settings: language, appearance, repository, accounts, Macs and troubleshooting" width="880"></p>
 
-- **General:** language (English or Türkçe) and appearance (System, Light, Dark). **Open at login** starts the app in the
-  menu bar, without its window, when you log in to the Mac.
+- **General:** language (English or Türkçe) and appearance (System, Light, Dark). **Sync by itself** (off at first) syncs
+  shortly after a Claude session closes and after the Mac wakes up, as long as no change is waiting to be applied.
+  **Update by itself** can be turned off. **Open at login** starts the app in the menu bar, without its window, when you
+  log in to the Mac.
 - **Repository:** the connected repository, with a lock when it is private. **Change…** lists your repositories
   created by Claude Git Sync and takes any address.
 - **Accounts:** hide an account from the table, the filters and the menus. Nothing is deleted and it keeps syncing.
@@ -322,7 +325,8 @@ projects/_home-Projects-storefront/<session>.jsonl/000002-734003-Mac-mini
 ### Safety
 
 - Public repositories are refused. On GitHub the app checks that the repository is private; on other servers it
-  checks that the repository can't be read without signing in.
+  checks that the repository can't be read without signing in. For an SSH address it asks the same server over HTTPS;
+  if the server doesn't answer there, the app can't tell, so make sure yourself that the repository is private.
 - The repository is a backup: every sync adds a new commit, nothing is force-pushed and nothing is deleted from it on
   its own. The only exception is **Delete Everywhere…**, which you confirm, and it removes data only from the latest
   state, not from the history.
@@ -365,7 +369,8 @@ The app has a command line mode for scripting and troubleshooting:
 | `repos`, `inspect <repo>`, `set-remote <repo>`, `create-repo <repo>` | List, inspect, connect or create repositories |
 | `update [install]` | Look for a new release, download it and check its signature (`install`: also put it in place of the app) |
 
-The command line speaks Turkish by default; put `CGS_LANG=en` in front of a command for English messages.
+The command line speaks Turkish by default; with `CGS_LANG=en` in front of a command, sync steps and most errors
+are in English.
 
 ## Build from source
 
@@ -401,8 +406,8 @@ secrets of that environment. Installed apps pick up a new release on their own w
 ### Tests
 
 - `python3 -I scripts/trials/two_macs.py <empty folder>`: four simulated Macs and a local repository, 393 checks.
-- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 55 edge cases running in parallel, 1,342 checks.
-- `python3 -I scripts/trials/other_host.py <empty folder>`: non-GitHub servers over real HTTP Git, 54 checks.
+- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 56 edge cases running in parallel, 1,363 checks.
+- `python3 -I scripts/trials/other_host.py <empty folder>`: non-GitHub servers over real HTTP Git, 67 checks.
 - `scripts/trials/pencere/`: draws the window off-screen and takes screenshots; the pictures in this README come
   from it.
 
@@ -412,9 +417,9 @@ Set `CGS_BINARY` to the app binary to test a specific build (`scripts/release.sh
 
 - Claude Git Sync reads and writes files that Claude Desktop and Claude Code use internally. They are not a public
   API, so a Claude update may change them. Your repository keeps every version, but use the app with that in mind.
-- A few texts written into your data are in Turkish whatever the interface language: the suffix added to forked
-  session titles ("… (Mac-mini çatalı)", meaning "Mac-mini's fork"), the README placed in your sync repository and
-  commit messages. The command line's help text is also in Turkish.
+- The suffix added to forked session titles is in Turkish whatever the interface language: "… (Mac-mini çatalı)"
+  means "Mac-mini's fork". So are the command line's help text and most of its output, even with `CGS_LANG=en`. The
+  README placed in your sync repository follows the app's language, and commit messages are in English.
 - The app works with one repository at a time.
 - Writing to the account Claude is signed in to, and switching accounts, need Claude to quit and reopen; the app
   does this for you when you ask.

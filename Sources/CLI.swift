@@ -266,6 +266,13 @@ enum CommandLineInterface {
                 try Updater.install(staged, paths: paths)
                 print("Kuruldu: \(Bundle.main.bundleURL.path)")
                 return 0
+            case "newer":
+                guard positional.count == 2 else {
+                    print(usage)
+                    return 2
+                }
+                print(Updater.newer(positional[0], than: positional[1]))
+                return 0
             case "log":
                 Log.use(paths.state)
                 guard let url = Log.latest, let text = try? String(contentsOf: url, encoding: .utf8) else {
@@ -317,6 +324,9 @@ enum CommandLineInterface {
                 let look = GitHub.inspect(name)
                 print("ad: \(look.name ?? name)  boş: \(look.empty)  bizim: \(look.ours)  durum: \(look.state)")
                 if let problem = GitHub.problem(look.name ?? name, look.state) { print(problem) }
+                return 0
+            case "web-address":
+                print(positional.first.flatMap { GitAddress($0) }.flatMap(Elsewhere.publicURL) ?? "-")
                 return 0
             case "origins":
                 let found = OriginSync(paths: paths, layout: Layout(paths: paths)).refresh(host: options.host)
