@@ -246,7 +246,7 @@ enum GitHub {
         guard let gh = Shell.find("gh") else {
             throw Failure(missingGh)
         }
-        try Shell.run(gh, ["repo", "create", repository, "--private", "--description", "Claude Git Sync: konuşma parçaları"], timeout: 90)
+        try Shell.run(gh, ["repo", "create", repository, "--private", "--description", "Claude Git Sync: conversation parts"], timeout: 90)
     }
 }
 

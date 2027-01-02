@@ -89,11 +89,31 @@ enum FileOps {
         }
     }
 
-    static func stamp() -> String {
+    static func stamp(_ date: Date = Date()) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HHmmss"
-        return formatter.string(from: Date())
+        return formatter.string(from: date)
+    }
+
+    static let oldCopyDays = 30
+
+    /// Safety copies older than `oldCopyDays`, oldest first. Only folders named by `stamp` count.
+    static func oldCopies(_ paths: AppPaths) -> [URL] {
+        let limit = stamp(Date().addingTimeInterval(-Double(oldCopyDays) * 86_400))
+        return [paths.trash, paths.trash.appendingPathComponent("purged", isDirectory: true), paths.snapshots].flatMap { folder in
+            names(in: folder).filter { $0 < limit && $0.wholeMatch(of: #/\d{4}-\d{2}-\d{2}_\d{6}/#) != nil }
+                .map { folder.appendingPathComponent($0, isDirectory: true) }
+        }
+        .filter { info($0.path)?.isDirectory == true }
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    /// Deletes for good. Call it only when the user asks. Returns how many couldn't be deleted.
+    static func deleteCopies(_ copies: [URL]) -> Int {
+        let left = copies.filter { (try? FileManager.default.removeItem(at: $0)) == nil }.count
+        Log.write(say("safety copies: the user deleted \(copies.count - left) of \(copies.count) old ones", "güvenlik kopyaları: kullanıcı \(copies.count) eski kopyadan \(copies.count - left) tanesini sildi"))
+        return left
     }
 }
 

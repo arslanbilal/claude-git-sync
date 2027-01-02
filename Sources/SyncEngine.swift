@@ -440,7 +440,7 @@ final class SyncEngine {
         if let name = settings.githubName {
             enter(.checking)
             try GitHub.requireUsable(name)
-        } else if let address = settings.address, address.isWeb {
+        } else if let address = settings.address, !address.isLocal {
             enter(.checking)
             try Elsewhere.requirePrivate(address)
         }
@@ -801,7 +801,7 @@ final class SyncEngine {
                 again = true
             } else {
                 failed.insert(item.path)
-                report.problems.append(say("couldn't be written", "\(item.path): \(writer.failure ?? "yazılamadı")"))
+                report.problems.append("\(item.path): \(writer.failure ?? say("couldn't be written", "yazılamadı"))")
             }
         }
         try index.save(paths.indexFile)
@@ -988,7 +988,7 @@ final class SyncEngine {
                 if writer.received == item.wanted.count {
                     writers[position] = nil
                     let entry = writer.finish(trash: trash)
-                    if entry == nil { Log.write(say("unknown reason", "yazılamadı: \(item.path) · \(writer.failure ?? "bilinmeyen neden")")) }
+                    if entry == nil { Log.write(say("couldn't be written: \(item.path) · \(writer.failure ?? "unknown reason")", "yazılamadı: \(item.path) · \(writer.failure ?? "bilinmeyen neden")")) }
                     each(item, entry, writer)
                 }
             }
@@ -1218,7 +1218,7 @@ final class SyncEngine {
             } else {
                 failed.insert(item.path)
                 report.conflicts.append(item.path)
-                report.problems.append(say("the other version couldn't be downloaded", "\(item.path): \(writer.failure ?? "öteki sürüm indirilemedi")"))
+                report.problems.append("\(item.path): \(writer.failure ?? say("the other version couldn't be downloaded", "öteki sürüm indirilemedi"))")
             }
         }
         for item in items {
@@ -1288,7 +1288,7 @@ final class SyncEngine {
                         try? FileManager.default.removeItem(at: incoming)
                     }
                     guard FileOps.info(forkURL.path)?.size == item.parts.totalLength else { throw Failure(say("the fork file couldn't be written", "çatal dosyası yazılamadı")) }
-                    let origin = item.parts.last?.host ?? "öteki Mac"
+                    let origin = item.parts.last?.host ?? say("other Mac", "öteki Mac")
                     let contents = try forker.remoteRecords(session: session, remote: remote, git: git)
                     name = try forker.writeRecords(session: session, fork: fork, host: origin, incoming: contents)
                     let tail = Array(item.parts.dropFirst(item.matched)).totalLength
@@ -1303,7 +1303,7 @@ final class SyncEngine {
                     uploads.append(Upload(path: item.path, file: item.file.url, data: nil, offset: item.offset, end: max(end, item.offset), kept: common, removes: item.parts.dropFirst(item.matched).map(\.name), size: item.file.size, mtime: item.file.mtime))
                     localAhead.insert(session)
                 }
-                if name.isEmpty { name = "\(session.prefix(8)) çatalı" }
+                if name.isEmpty { name = say("\(session.prefix(8)) fork", "\(session.prefix(8)) çatalı") }
                 if heldHere(session) {
                     report.needsRestart = true
                     report.recordsAppeared += 1
@@ -1431,7 +1431,7 @@ final class SyncEngine {
         try FileOps.ensureDirectory(paths.state)
         let lock = try FileLock(paths.lockFile, wait: 15)
         defer { lock.release() }
-        if let address = settings.address, address.isWeb { try Elsewhere.requirePrivate(address) }
+        if let address = settings.address, !address.isLocal { try Elsewhere.requirePrivate(address) }
         let git = try GitStore(paths: paths, remote: settings.remoteURL, host: options.host)
         try git.prepare()
         _ = try ensureTemplate(git, try git.fetchTip(), known: nil)

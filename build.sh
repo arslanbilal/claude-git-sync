@@ -8,7 +8,7 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/claude-git-sync.XXXXXX")"
 trap 'rm -rf "${STAGE:?}"' EXIT
 
 SOURCES=("$ROOT"/Sources/*.swift)
-echo "Derleniyor (arm64 ve x86_64 aynı anda)…"
+echo "Compiling (arm64 and x86_64 at once)…"
 JOBS=()
 for arch in arm64 x86_64; do
   xcrun swiftc -swift-version 5 -parse-as-library -O -wmo -num-threads "$(sysctl -n hw.ncpu)" \
@@ -39,10 +39,10 @@ fi
 if [ -x "$ENGINE" ]; then
   install -m 755 "$ENGINE" "$APP/Contents/MacOS/cc-same"
 else
-  echo "Uyarı: hesap geçişi motoru (cc-same) bulunamadı; uygulama onu Claude Session Sync'in içinde arayacak." >&2
+  echo "Warning: the account engine (cc-same) was not found; the app will look for it inside Claude Session Sync." >&2
 fi
 
-echo "Simge hazırlanıyor…"
+echo "Making the icon…"
 "$STAGE/bin-$(uname -m)" --cli icon "$STAGE/icon.png" >/dev/null
 ICONSET="$STAGE/AppIcon.iconset"
 mkdir -p "$ICONSET"
@@ -59,4 +59,4 @@ codesign --force --deep --sign - "$APP" >/dev/null
 mkdir -p "$BUILD"
 rm -rf "${BUILD:?}/$APP_NAME.app"
 mv "$APP" "$BUILD/"
-echo "Hazır: $BUILD/$APP_NAME.app"
+echo "Ready: $BUILD/$APP_NAME.app"

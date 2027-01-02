@@ -2215,6 +2215,63 @@ def fork_parent(base):
     print("E55 başlatanı silinmiş çatal, Claude'daki gibi çatallandığı oturumun altında görünür: tamam")
 
 
+def updates(base):
+    a, = fresh(base, "MacA")
+    newer = lambda candidate, current: a.cli("newer", candidate, current).strip() == "true"
+    for candidate, current in (("0.1.10", "0.1.9"), ("0.2", "0.1.99"), ("1.0.0", "0.9.9"), ("0.1.1", "0.1")):
+        check(newer(candidate, current) and not newer(current, candidate), f"{candidate}, {current} sürümünden yeni sayılmalı, tersi sayılmamalı")
+    for same in (("0.1.4", "0.1.4"), ("0.1", "0.1.0"), ("bozuk", "0.0.0")):
+        check(not newer(*same), f"yeni sayılmamalı: {same}")
+    done = subprocess.run([str(BINARY), "--cli", "update", "install", "--root", str(a.root), "--home", a.home], capture_output=True, text=True,
+                          env={**os.environ, "CGS_UPDATE_VERSION": "99.0.0", "CGS_UPDATE_URL": f"file://{base}/yok.dmg"})
+    check(done.returncode != 0 and "Developer ID" in done.stderr + done.stdout, f"imzasız derleme kendini güncellememeli: {done.returncode} {done.stdout}{done.stderr}")
+    check(not (a.state / "update").exists(), "imzasız derleme hiçbir şey indirmemeli")
+    print("E56 güncelleme: sürüm karşılaştırması ve imzasız derlemenin reddi: tamam")
+
+
+def english(base):
+    os.environ["CGS_LANG"] = "en"
+    turkish = lambda text: sorted(set(text) & set("çğışöüÇĞİŞÖÜ"))
+    a, b = fresh(base, "MacA", "MacB")
+    shown = subprocess.run([str(BINARY), "--cli"], capture_output=True, text=True).stdout
+    check(shown.startswith("Usage:") and not turkish(shown), f"yardım metni İngilizce olmalı: {turkish(shown)}")
+    start(a, S1, U1, title="Plan")
+    a.sync()
+    b.sync()
+    a.append(a.transcript(demo(a), S1), lines("alfa", 3, day=9))
+    b.append(b.transcript(demo(b), S1), lines("beta", 3, day=5))
+    a.sync()
+    done = run(b, "sync")
+    check(done.returncode == 0 and not turkish(done.stdout + done.stderr), f"eşitleme çıktısında Türkçe kalmamalı: {done.stdout} {done.stderr}")
+    check(f"Plan ({b.host} fork)" in done.stdout, f"çatalın adı İngilizce olmalı: {done.stdout}")
+    done = run(b, "accounts")
+    check(done.returncode == 0 and "2 sessions" in done.stdout and "oturum" not in done.stdout, f"hesap listesi İngilizce olmalı: {done.stdout} {done.stderr}")
+    print("E57 İngilizce seçiliyken komut satırı ve çatalın adı İngilizce: tamam")
+
+
+def old_copies(base):
+    a, = fresh(base, "MacA")
+    start(a, S1, U1)
+    stamp = lambda days: time.strftime("%Y-%m-%d_%H%M%S", time.localtime(time.time() - days * 86400))
+    old, recent = stamp(31), stamp(29)
+    folders = [a.state / "trash", a.state / "trash" / "purged", a.state / "snapshots", a.state / "removed"]
+    for folder in folders:
+        for name in (old, recent, "2020-01-01", "notlarim"):
+            a.write(folder / name / "dosya", b"x")
+    loose, link = folders[0] / stamp(32), folders[2] / stamp(33)
+    a.write(loose, b"x")
+    link.symlink_to(folders[3])
+    a.sync()
+    check("kopyası: 3" in a.cli("copies"), "30 günden eski kopyalar sayılmalı")
+    check(all((folder / old).exists() for folder in folders), "eşitleme ve sayma hiçbir kopyayı silmemeli")
+    check("3 silindi, 0 silinemedi" in a.cli("copies", "delete"), "istenince eski kopyalar silinmeli")
+    check(not any((folder / old).exists() for folder in folders[:3]), "30 günden eski güvenlik kopyaları silinmeli")
+    check(all((folder / name).exists() for folder in folders for name in (recent, "2020-01-01", "notlarim")), "yenilere ve adı zaman damgası olmayanlara dokunulmamalı")
+    check(loose.is_file() and link.is_symlink(), "zaman damgası adlı dosya ve kısayollara dokunulmamalı")
+    check((folders[3] / old).exists(), "hesaplardan çıkarılan oturumların kayıtlarına dokunulmamalı")
+    print("E58 eski güvenlik kopyaları yalnız istenince silinir: tamam")
+
+
 def secrets(base):
     a, b = fresh(base, "MacA", "MacB")
     # Built here so that no line of this file looks like a real token.
@@ -2278,14 +2335,14 @@ def secrets(base):
     check(a.sync()["secrets"] == [], "ad değişince oturum gitmeli")
     b.sync()
     quiet(a, b)
-    print("E56 içinde erişim anahtarı olan oturum sorulmadan gönderilmez, izin verilince gider: tamam")
+    print("E59 içinde erişim anahtarı olan oturum sorulmadan gönderilmez, izin verilince gider: tamam")
 
 
 SCENARIOS = [recreated, foreign, detached, cleared, deleted_then_added, new_mac, case_variant, addresses,
              recreated_other_first, lost_index, branches, readme_only, rewritten, conversation_accounts,
              held_twice, restored_copy, lost_base, archive_group, two_organizations, later_wins,
              kept_on_cleared, unrelated, fields_with_progress, look, old_report, stopped, flaky_push, aliased, preview, linked, missing_folders, unknown_origin, archive_from_app, purge_disk, purge_all,
-             short_side, no_transcript, whole_session, closed_ahead, pinned, quiet_lines, session_marks, live_fork, purge_unseen, pin_order, rewound, versions, family_pin, contained, context_use, archived_section, many_moves, many_purged, hidden_account, fork_parent, secrets]
+             short_side, no_transcript, whole_session, closed_ahead, pinned, quiet_lines, session_marks, live_fork, purge_unseen, pin_order, rewound, versions, family_pin, contained, context_use, archived_section, many_moves, many_purged, hidden_account, fork_parent, updates, english, old_copies, secrets]
 
 
 def main():
