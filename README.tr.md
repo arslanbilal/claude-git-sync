@@ -258,7 +258,8 @@ eder; o parolayı da değiştirin.
 - **Hesaplar:** bir hesabı tablodan, filtrelerden ve menülerden gizleyin. Hiçbir şey silinmez, eşitlenmeye devam eder.
 - **Mac'ler:** her Mac'in son eşitlediği uygulama sürümü.
 - **Sorun giderme:** günlükler (her eşitlemenin her adımı, 14 gün tutulur) ve güvenlik kopyaları (eşitlemenin yerine
-  yenisini koyduğu dosyalar ve Claude'un oturum kayıtlarının değişmeden önceki anlık görüntüleri).
+  yenisini koyduğu dosyalar ve Claude'un oturum kayıtlarının değişmeden önceki anlık görüntüleri). **Eskileri sil…**
+  30 günden eski kaç kopya olduğunu gösterir, onaylarsanız siler.
 
 ### Menü çubuğu
 
@@ -335,7 +336,8 @@ projects/_home-Projects-storefront/<oturum>.jsonl/000002-734003-Mac-mini
   silinmez. Tek istisna, sizin onayladığınız **Her yerden sil…**'dir; o da veriyi yalnız son hâlden kaldırır,
   geçmişten değil.
 - Uygulama oturum kayıtlarını değiştirmeden önce anlık görüntülerini alır; yerine yenisini koyduğu dosyalar bir çöp
-  klasörüne gider. İkisi de `~/.local/share/claude-git-sync/` içindedir ve Ayarlar'dan açılır.
+  klasörüne gider. İkisi de `~/.local/share/claude-git-sync/` içindedir ve Ayarlar'dan açılır. Kendiliğinden hiç
+  silinmezler; yalnız siz Ayarlar'dan isterseniz silinirler.
 - Uygulama Claude'un ayar dosyasına hiçbir zaman yazmaz; yalnız okur.
 - Başka bir Mac'te başlayan bir oturumun proje klasörü burada yoksa klasör boş olarak açılır; böylece Claude size klasör
   seçtirmek yerine oturumu açar.
@@ -412,7 +414,7 @@ olarak saklar. Kurulu uygulamalar yeni sürümü birkaç dakika içinde kendili�
 ### Denemeler
 
 - `python3 -I scripts/trials/two_macs.py <boş klasör>`: dört sahte Mac ve yerel bir repo, 393 denetim.
-- `python3 -I scripts/trials/edge_cases.py <boş klasör>`: aynı anda çalışan 57 uç durum, 1.371 denetim.
+- `python3 -I scripts/trials/edge_cases.py <boş klasör>`: aynı anda çalışan 58 uç durum, 1.382 denetim.
 - `python3 -I scripts/trials/other_host.py <boş klasör>`: gerçek HTTP Git üzerinden GitHub dışı sunucular, 67 denetim.
 - `scripts/trials/pencere/`: pencereyi ekran dışında çizer ve görüntü alır; bu README'deki görüntüler oradan gelir.
 

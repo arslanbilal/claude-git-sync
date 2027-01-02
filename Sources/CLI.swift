@@ -32,6 +32,7 @@ enum CommandLineInterface {
               address A       Print how address A is read: kind, server, identity, and the address with its password hidden
               create-repo R   Create a private repository on GitHub and save it
               init-repo       Put the README that explains the layout in an empty repository
+              copies [delete]   Count the safety copies older than 30 days; delete: delete them for good
               update [install]  Look for a new version on GitHub; download it and verify its signature (install: also put it in place of the app)
 
               --remote R      Repository for this run (owner/name or a full address)
@@ -72,6 +73,7 @@ enum CommandLineInterface {
               address A       A adresinin nasıl okunduğunu yaz: tür, sunucu, kimlik, şifresi gizlenmiş hâli
               create-repo R   GitHub'da gizli repo oluştur ve kaydet
               init-repo       Boş depoya düzeni anlatan README'yi koy
+              copies [delete]   30 günden eski güvenlik kopyalarını say; delete: onları kalıcı olarak sil
               update [install]  GitHub'da yeni sürüm var mı bak; varsa indirip imzasını doğrula (install: uygulamanın yerine de kur)
 
               --remote R      Bu çalıştırma için repo (sahip/ad ya da tam adres)
@@ -295,6 +297,16 @@ enum CommandLineInterface {
                     }
                 }
                 return 0
+            case "copies":
+                let copies = FileOps.oldCopies(paths)
+                guard positional.first == "delete" else {
+                    print(say("Safety copies older than \(FileOps.oldCopyDays) days: \(copies.count)", "\(FileOps.oldCopyDays) günden eski güvenlik kopyası: \(copies.count)"))
+                    return 0
+                }
+                Log.use(paths.state)
+                let left = FileOps.deleteCopies(copies)
+                print(say("\(copies.count - left) deleted, \(left) couldn't be deleted", "\(copies.count - left) silindi, \(left) silinemedi"))
+                return left == 0 ? 0 : 1
             case "update":
                 Log.use(paths.state)
                 guard let staged = try Updater.prepare(paths: paths) else {

@@ -254,7 +254,8 @@ Claude's own prompt history still have it, so change that password too.
 - **Accounts:** hide an account from the table, the filters and the menus. Nothing is deleted and it keeps syncing.
 - **Macs:** the app version each Mac last synced with.
 - **Troubleshooting:** logs (every step of each sync, kept for 14 days) and safety copies (files a sync replaced and
-  snapshots of Claude's session records taken before they were changed).
+  snapshots of Claude's session records taken before they were changed). **Delete Old Copies…** shows how many copies
+  are older than 30 days and deletes them once you confirm.
 
 ### Menu bar
 
@@ -331,7 +332,8 @@ projects/_home-Projects-storefront/<session>.jsonl/000002-734003-Mac-mini
   its own. The only exception is **Delete Everywhere…**, which you confirm, and it removes data only from the latest
   state, not from the history.
 - Before it changes session records, the app takes a snapshot of them; files it replaces go to a trash folder. Both
-  live in `~/.local/share/claude-git-sync/` and open from Settings.
+  live in `~/.local/share/claude-git-sync/` and open from Settings. They are never deleted on their own, only when you
+  ask for it in Settings.
 - The app never writes Claude's settings file; it only reads it.
 - If a session started on another Mac and its project folder doesn't exist here, the folder is created empty, so
   Claude opens the session instead of asking you to choose a folder.
@@ -406,7 +408,7 @@ secrets of that environment. Installed apps pick up a new release on their own w
 ### Tests
 
 - `python3 -I scripts/trials/two_macs.py <empty folder>`: four simulated Macs and a local repository, 393 checks.
-- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 57 edge cases running in parallel, 1,371 checks.
+- `python3 -I scripts/trials/edge_cases.py <empty folder>`: 58 edge cases running in parallel, 1,382 checks.
 - `python3 -I scripts/trials/other_host.py <empty folder>`: non-GitHub servers over real HTTP Git, 67 checks.
 - `scripts/trials/pencere/`: draws the window off-screen and takes screenshots; the pictures in this README come
   from it.
