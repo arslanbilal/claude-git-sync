@@ -66,6 +66,7 @@ Uygulama kendini güncel tutar. Açılınca, Mac uykudan uyanınca ve beş dakik
 Varsa indirir, aynı geliştiricinin imzasını taşıdığını ve Apple'ın onayından geçtiğini denetler; eşitleme sürmüyorken,
 uygulanmayı bekleyen bir değişiklik yokken ve siz pencereyi kullanmıyorken kurar, sonra yeniden açılır. Önceki sürüm
 `~/.local/share/claude-git-sync/update/previous/` içinde durur. Kendi derlediğiniz uygulama kendini güncellemez.
+Güncellemeyi kendiniz yapmak isterseniz Ayarlar'da **Kendiliğinden güncelle**'yi kapatın.
 
 Ya da [Homebrew](https://brew.sh) ile kurun:
 
@@ -250,6 +251,7 @@ eder; o parolayı da değiştirin.
 
 - **Genel:** dil (English ya da Türkçe) ve görünüm (Sistem, Açık, Koyu). **Kendiliğinden eşitle** (başta kapalı), bir
   Claude oturumu kapandıktan ve Mac uyandıktan kısa süre sonra eşitler; uygulanmayı bekleyen değişiklik varsa bekler.
+  **Kendiliğinden güncelle** kapatılabilir.
 - **Repo:** bağlı repo; gizliyse kilit simgesiyle. **Değiştir…** Claude Git Sync'in açtığı repolarınızı listeler ve
   her adresi kabul eder.
 - **Hesaplar:** bir hesabı tablodan, filtrelerden ve menülerden gizleyin. Hiçbir şey silinmez, eşitlenmeye devam eder.
@@ -409,7 +411,7 @@ olarak saklar. Kurulu uygulamalar yeni sürümü birkaç dakika içinde kendili�
 ### Denemeler
 
 - `python3 -I scripts/trials/two_macs.py <boş klasör>`: dört sahte Mac ve yerel bir repo, 393 denetim.
-- `python3 -I scripts/trials/edge_cases.py <boş klasör>`: aynı anda çalışan 55 uç durum, 1.342 denetim.
+- `python3 -I scripts/trials/edge_cases.py <boş klasör>`: aynı anda çalışan 56 uç durum, 1.363 denetim.
 - `python3 -I scripts/trials/other_host.py <boş klasör>`: gerçek HTTP Git üzerinden GitHub dışı sunucular, 67 denetim.
 - `scripts/trials/pencere/`: pencereyi ekran dışında çizer ve görüntü alır; bu README'deki görüntüler oradan gelir.
 

@@ -266,6 +266,13 @@ enum CommandLineInterface {
                 try Updater.install(staged, paths: paths)
                 print("Kuruldu: \(Bundle.main.bundleURL.path)")
                 return 0
+            case "newer":
+                guard positional.count == 2 else {
+                    print(usage)
+                    return 2
+                }
+                print(Updater.newer(positional[0], than: positional[1]))
+                return 0
             case "log":
                 Log.use(paths.state)
                 guard let url = Log.latest, let text = try? String(contentsOf: url, encoding: .utf8) else {

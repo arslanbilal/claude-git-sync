@@ -170,6 +170,11 @@ struct SettingsPage: View {
                     .toggleStyle(SwitchStyle())
                     .help(say("Syncs when a Claude session closes and when the Mac wakes up", "Bir Claude oturumu kapanınca ve Mac uyanınca eşitler"))
             }
+            option(say("Update by itself", "Kendiliğinden güncelle")) {
+                Toggle(say("Update by itself", "Kendiliğinden güncelle"), isOn: $model.updatesByItself)
+                    .toggleStyle(SwitchStyle())
+                    .help(say("Looks for a new release on GitHub and installs it when the app is idle", "GitHub'da yeni sürüm arar ve uygulama boştayken kurar"))
+            }
         }
     }
 

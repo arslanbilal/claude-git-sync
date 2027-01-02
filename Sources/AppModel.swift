@@ -126,6 +126,13 @@ final class AppModel: ObservableObject {
             followSessions()
         }
     }
+    @Published var updatesByItself = UserDefaults.standard.object(forKey: "updatesByItself") as? Bool ?? true {
+        didSet {
+            guard !isSample else { return }
+            UserDefaults.standard.set(updatesByItself, forKey: "updatesByItself")
+            if !updatesByItself { updateStopper?.stop() } else if Updater.blocker == nil { lookForUpdate() }
+        }
+    }
     @Published var sessionFilter = SessionFilter()
     @Published var sessionShelf = SessionShelf.all
     @Published var collapsedGroups: Set<String> = []
@@ -149,6 +156,7 @@ final class AppModel: ObservableObject {
     private var syncDue = false
     private var stagedUpdate: Updater.Staged?
     private var lookingForUpdate = false
+    private var updateStopper: Stopper?
     @Published var halted = false
     @Published var stopping = false
     private var running: SyncEngine?
@@ -288,17 +296,26 @@ final class AppModel: ObservableObject {
     }
 
     func lookForUpdate() {
+        guard updatesByItself else { return }
         if let stagedUpdate {
             installUpdate(stagedUpdate)
             return
         }
         guard !lookingForUpdate else { return }
         lookingForUpdate = true
+        let stopper = Stopper()
+        updateStopper = stopper
         let paths = paths
         DispatchQueue.global(qos: .utility).async {
-            let result = Result { try Updater.prepare(paths: paths) }
+            let result = Result { try Updater.prepare(paths: paths, stopper: stopper) }
             DispatchQueue.main.async {
                 self.lookingForUpdate = false
+                self.updateStopper = nil
+                if stopper.isStopped {
+                    // Switched off meanwhile, and maybe on again.
+                    self.lookForUpdate()
+                    return
+                }
                 switch result {
                 case .success(let staged?):
                     self.stagedUpdate = staged
@@ -320,7 +337,8 @@ final class AppModel: ObservableObject {
     }
 
     var readyUpdateLine: String? {
-        readyUpdate.map { say("Version \($0) is ready and installs when the app is idle", "\($0) sürümü hazır; uygulama boşta kalınca kurulacak") }
+        guard updatesByItself else { return nil }
+        return readyUpdate.map { say("Version \($0) is ready and installs when the app is idle", "\($0) sürümü hazır; uygulama boşta kalınca kurulacak") }
     }
 
     private var mainWindowVisible: Bool {
@@ -333,7 +351,7 @@ final class AppModel: ObservableObject {
     }
 
     private func installUpdate(_ staged: Updater.Staged) {
-        guard readyToRestart, let lock = try? FileLock(paths.lockFile) else { return }
+        guard updatesByItself, readyToRestart, let lock = try? FileLock(paths.lockFile) else { return }
         do {
             try Updater.install(staged, paths: paths)
         } catch {
