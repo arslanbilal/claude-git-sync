@@ -325,6 +325,9 @@ enum CommandLineInterface {
                 print("ad: \(look.name ?? name)  boş: \(look.empty)  bizim: \(look.ours)  durum: \(look.state)")
                 if let problem = GitHub.problem(look.name ?? name, look.state) { print(problem) }
                 return 0
+            case "web-address":
+                print(positional.first.flatMap { GitAddress($0) }.flatMap(Elsewhere.publicURL) ?? "-")
+                return 0
             case "origins":
                 let found = OriginSync(paths: paths, layout: Layout(paths: paths)).refresh(host: options.host)
                 if json {

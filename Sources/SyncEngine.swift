@@ -439,7 +439,7 @@ final class SyncEngine {
         if let name = settings.githubName {
             enter(.checking)
             try GitHub.requireUsable(name)
-        } else if let address = settings.address, address.isWeb {
+        } else if let address = settings.address, !address.isLocal {
             enter(.checking)
             try Elsewhere.requirePrivate(address)
         }
@@ -1363,7 +1363,7 @@ final class SyncEngine {
         try FileOps.ensureDirectory(paths.state)
         let lock = try FileLock(paths.lockFile, wait: 15)
         defer { lock.release() }
-        if let address = settings.address, address.isWeb { try Elsewhere.requirePrivate(address) }
+        if let address = settings.address, !address.isLocal { try Elsewhere.requirePrivate(address) }
         let git = try GitStore(paths: paths, remote: settings.remoteURL, host: options.host)
         try git.prepare()
         _ = try ensureTemplate(git, try git.fetchTip(), known: nil)
