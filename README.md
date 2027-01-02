@@ -364,7 +364,8 @@ The app has a command line mode for scripting and troubleshooting:
 | `repos`, `inspect <repo>`, `set-remote <repo>`, `create-repo <repo>` | List, inspect, connect or create repositories |
 | `update [install]` | Look for a new release, download it and check its signature (`install`: also put it in place of the app) |
 
-The command line speaks Turkish by default; put `CGS_LANG=en` in front of a command for English messages.
+The command line speaks Turkish by default; with `CGS_LANG=en` in front of a command, sync steps and most errors
+are in English.
 
 ## Build from source
 
@@ -411,9 +412,9 @@ Set `CGS_BINARY` to the app binary to test a specific build (`scripts/release.sh
 
 - Claude Git Sync reads and writes files that Claude Desktop and Claude Code use internally. They are not a public
   API, so a Claude update may change them. Your repository keeps every version, but use the app with that in mind.
-- A few texts written into your data are in Turkish whatever the interface language: the suffix added to forked
-  session titles ("… (Mac-mini çatalı)", meaning "Mac-mini's fork"), the README placed in your sync repository and
-  commit messages. The command line's help text is also in Turkish.
+- The suffix added to forked session titles is in Turkish whatever the interface language: "… (Mac-mini çatalı)"
+  means "Mac-mini's fork". So are the command line's help text and most of its output, even with `CGS_LANG=en`. The
+  README placed in your sync repository follows the app's language, and commit messages are in English.
 - The app works with one repository at a time.
 - Writing to the account Claude is signed in to, and switching accounts, need Claude to quit and reopen; the app
   does this for you when you ask.

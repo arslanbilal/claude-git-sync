@@ -368,7 +368,8 @@ Uygulamanın betikler ve sorun giderme için bir komut satırı kipi vardır:
 | `repos`, `inspect <repo>`, `set-remote <repo>`, `create-repo <repo>` | Repoları listeler, inceler, bağlar ya da oluşturur |
 | `update [install]` | GitHub'da yeni sürüm var mı bakar; varsa indirip imzasını denetler (`install`: uygulamanın yerine de kurar) |
 
-Komut satırı varsayılan olarak Türkçe yazar; İngilizce iletiler için komutun başına `CGS_LANG=en` ekleyin.
+Komut satırı varsayılan olarak Türkçe yazar; komutun başına `CGS_LANG=en` eklerseniz eşitleme adımları ve hataların
+çoğu İngilizce olur.
 
 ## Kaynaktan derleme
 
@@ -418,9 +419,9 @@ kendisi yapar).
 - Claude Git Sync, Claude Desktop'ın ve Claude Code'un kendi iç dosyalarını okur ve yazar. Bunlar herkese açık bir
   arayüz değildir; bir Claude güncellemesi onları değiştirebilir. Reponuz her sürümü saklar, ama uygulamayı bunu
   bilerek kullanın.
-- Verinize yazılan birkaç metin arayüz dili ne olursa olsun Türkçedir: çatallanan oturumun adına eklenen ek
-  ("… (Mac-mini çatalı)"), eşitleme reposuna konan README ve commit iletileri. Komut satırının yardım metni de
-  Türkçedir.
+- Çatallanan oturumun adına eklenen ek ("… (Mac-mini çatalı)") arayüz dili ne olursa olsun Türkçedir. Komut satırının
+  yardım metni ve çıktısının çoğu da `CGS_LANG=en` ile bile Türkçedir. Eşitleme reposuna konan README uygulamanın
+  dilini izler, commit iletileri İngilizcedir.
 - Uygulama aynı anda tek repoyla çalışır.
 - Claude'un açık olduğu hesaba yazmak ve hesap değiştirmek, Claude'un kapatılıp yeniden açılmasını gerektirir;
   istediğinizde uygulama bunu sizin yerinize yapar.
