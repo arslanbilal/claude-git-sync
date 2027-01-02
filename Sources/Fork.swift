@@ -73,7 +73,7 @@ struct Forker {
             let template = incoming[original.path] ?? original.object
             var copy = template.filter { !Forker.dropped.contains($0.key) && !$0.key.hasPrefix("remoteControl") }
             let title = (template["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? String(session.prefix(8))
-            name = "\(title) (\(host) çatalı)"
+            name = say("\(title) (\(host) fork)", "\(title) (\(host) çatalı)")
             copy["sessionId"] = "local_\(record)"
             copy["cliSessionId"] = fork
             copy["title"] = name

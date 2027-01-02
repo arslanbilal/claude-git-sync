@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ServiceManagement
 
 enum RemoteLook: Equatable {
     case checking
@@ -119,6 +120,21 @@ final class AppModel: ObservableObject {
             UserDefaults.standard.set(theme.rawValue, forKey: Theme.key)
         }
     }
+    @Published var syncsByItself = UserDefaults.standard.bool(forKey: "syncsByItself") {
+        didSet {
+            guard !isSample else { return }
+            UserDefaults.standard.set(syncsByItself, forKey: "syncsByItself")
+            followSessions()
+        }
+    }
+    @Published var updatesByItself = UserDefaults.standard.object(forKey: "updatesByItself") as? Bool ?? true {
+        didSet {
+            guard !isSample else { return }
+            UserDefaults.standard.set(updatesByItself, forKey: "updatesByItself")
+            if !updatesByItself { updateStopper?.stop() } else if Updater.blocker == nil { lookForUpdate() }
+        }
+    }
+    @Published var opensAtLogin = SMAppService.mainApp.status == .enabled
     @Published var sessionFilter = SessionFilter()
     @Published var sessionShelf = SessionShelf.all
     @Published var collapsedGroups: Set<String> = []
@@ -135,8 +151,14 @@ final class AppModel: ObservableObject {
     private var reloadedAt: Date?
     private var previewer: SyncEngine?
     private var updateTimer: Timer?
+    private var sessionTimer: Timer?
+    private var sessionWatch: DispatchSourceFileSystemObject?
+    private var sessionFiles: Set<String> = []
+    private var openSessions: Set<String> = []
+    private var syncDue = false
     private var stagedUpdate: Updater.Staged?
     private var lookingForUpdate = false
+    private var updateStopper: Stopper?
     @Published var halted = false
     @Published var stopping = false
     private var running: SyncEngine?
@@ -181,6 +203,93 @@ final class AppModel: ObservableObject {
             }
         }
         startUpdates()
+        followSessions()
+        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            // The network needs a moment to come back.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
+                guard let self, self.syncsByItself else { return }
+                self.syncDue = true
+                self.syncIfDue()
+            }
+        }
+    }
+
+    private func followSessions() {
+        sessionTimer?.invalidate()
+        sessionTimer = nil
+        sessionWatch?.cancel()
+        sessionWatch = nil
+        syncDue = false
+        guard syncsByItself else { return }
+        openSessions = LiveSessions.read(paths.liveSessions)
+        let timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.syncIfDue() }
+        timer.tolerance = 15
+        sessionTimer = timer
+        watchSessions()
+    }
+
+    /// Claude removes a session's file when it closes; watching the folder also catches one that opens and closes between two looks.
+    private func watchSessions() {
+        guard sessionWatch == nil else { return }
+        let descriptor = open(paths.liveSessions.path, O_EVTONLY)
+        guard descriptor >= 0 else { return }
+        let watch = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .delete, .rename], queue: .main)
+        watch.setCancelHandler { close(descriptor) }
+        watch.setEventHandler { [weak self] in
+            guard let self, let watch = self.sessionWatch else { return }
+            if !watch.data.isDisjoint(with: [.delete, .rename]) {
+                watch.cancel()
+                self.sessionWatch = nil
+            }
+            let files = self.sessionFileNames
+            let closed = !self.sessionFiles.isSubset(of: files)
+            self.sessionFiles = files
+            guard closed else { return }
+            self.syncDue = true
+            // Claude may still be writing the end of the conversation.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.syncIfDue() }
+        }
+        sessionFiles = sessionFileNames
+        sessionWatch = watch
+        watch.resume()
+    }
+
+    private var sessionFileNames: Set<String> {
+        Set(FileOps.names(in: paths.liveSessions).filter { $0.hasSuffix(".json") })
+    }
+
+    /// Syncs once a session has closed. While something else is going on it stays due and is tried again at the next look.
+    private func syncIfDue() {
+        guard syncsByItself else { return }
+        watchSessions()
+        let open = LiveSessions.read(paths.liveSessions)
+        if !openSessions.isSubset(of: open) { syncDue = true }
+        openSessions = open
+        guard syncDue, StatusText.canSync(self), pending.isEmpty, pendingArchive.isEmpty, pendingChange == nil else { return }
+        syncDue = false
+        Log.write(say("syncing by itself: a session closed or the Mac woke up", "kendiliğinden eşitleme: bir oturum kapandı ya da Mac uyandı"))
+        sync()
+    }
+
+    /// The system keeps this setting, and it can also be changed in System Settings.
+    func lookAtLoginItem() {
+        guard !isSample else { return }
+        opensAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    func setOpensAtLogin(_ on: Bool) {
+        guard !isSample else { return }
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            Log.write(say("open at login: \(Log.describe(error))", "girişte açılma: \(Log.describe(error))"))
+            // A login item the user turned off in System Settings can only be turned on there; that isn't a failure to report.
+            if SMAppService.mainApp.status != .requiresApproval {
+                notice = say("Open at login couldn't be changed: \(error.localizedDescription)", "Girişte açılma değiştirilemedi: \(error.localizedDescription)")
+            }
+        }
+        if on, SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        lookAtLoginItem()
     }
 
     private func startUpdates() {
@@ -210,17 +319,26 @@ final class AppModel: ObservableObject {
     }
 
     func lookForUpdate() {
+        guard updatesByItself else { return }
         if let stagedUpdate {
             installUpdate(stagedUpdate)
             return
         }
         guard !lookingForUpdate else { return }
         lookingForUpdate = true
+        let stopper = Stopper()
+        updateStopper = stopper
         let paths = paths
         DispatchQueue.global(qos: .utility).async {
-            let result = Result { try Updater.prepare(paths: paths) }
+            let result = Result { try Updater.prepare(paths: paths, stopper: stopper) }
             DispatchQueue.main.async {
                 self.lookingForUpdate = false
+                self.updateStopper = nil
+                if stopper.isStopped {
+                    // Switched off meanwhile, and maybe on again.
+                    self.lookForUpdate()
+                    return
+                }
                 switch result {
                 case .success(let staged?):
                     self.stagedUpdate = staged
@@ -242,7 +360,8 @@ final class AppModel: ObservableObject {
     }
 
     var readyUpdateLine: String? {
-        readyUpdate.map { say("Version \($0) is ready and installs when the app is idle", "\($0) sürümü hazır; uygulama boşta kalınca kurulacak") }
+        guard updatesByItself else { return nil }
+        return readyUpdate.map { say("Version \($0) is ready and installs when the app is idle", "\($0) sürümü hazır; uygulama boşta kalınca kurulacak") }
     }
 
     private var mainWindowVisible: Bool {
@@ -255,7 +374,7 @@ final class AppModel: ObservableObject {
     }
 
     private func installUpdate(_ staged: Updater.Staged) {
-        guard readyToRestart, let lock = try? FileLock(paths.lockFile) else { return }
+        guard updatesByItself, readyToRestart, let lock = try? FileLock(paths.lockFile) else { return }
         do {
             try Updater.install(staged, paths: paths)
         } catch {
@@ -777,7 +896,7 @@ final class AppModel: ObservableObject {
         let remote = settings.remote
         guard let name = settings.githubName else {
             repository = nil
-            guard let address = settings.address, address.isWeb else { return }
+            guard let address = settings.address, !address.isLocal else { return }
             DispatchQueue.global(qos: .utility).async {
                 let open = Elsewhere.isOpen(address)
                 DispatchQueue.main.async {

@@ -14,6 +14,7 @@ S1, S2, S3, S4, S5, S6, S7, S8 = (f"aaaaaaaa-0000-4000-8000-00000000000{n}" for 
 SM = "aaaaaaaa-0000-4000-8000-000000000009"
 U1, U2, U6, U8 = (f"bbbbbbbb-0000-4000-8000-00000000000{n}" for n in (1, 2, 6, 8))
 PART = 1000
+os.environ["CGS_LANG"] = "tr"  # the checks below look for the Turkish texts
 checks = 0
 
 

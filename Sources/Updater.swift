@@ -45,9 +45,9 @@ enum Updater {
         return false
     }
 
-    static func latest() throws -> String? {
+    static func latest(stopper: Stopper? = nil) throws -> String? {
         if let forced = ProcessInfo.processInfo.environment["CGS_UPDATE_VERSION"], !forced.isEmpty { return forced }
-        let output = try Shell.run("/usr/bin/curl", ["-sSI", "--max-time", "20", "https://github.com/\(repository)/releases/latest"], timeout: 30)
+        let output = try Shell.run("/usr/bin/curl", ["-sSI", "--max-time", "20", "https://github.com/\(repository)/releases/latest"], timeout: 30, stopper: stopper)
         for line in output.text.split(whereSeparator: \.isNewline) where line.lowercased().hasPrefix("location:") {
             guard let tag = line.split(separator: "/").last?.trimmingCharacters(in: .whitespaces), tag.hasPrefix("v") else { continue }
             return String(tag.dropFirst())
@@ -55,11 +55,13 @@ enum Updater {
         return nil
     }
 
-    static func prepare(paths: AppPaths) throws -> Staged? {
+    static func prepare(paths: AppPaths, stopper: Stopper? = nil) throws -> Staged? {
+        try stopper?.check()
         if let blocker { throw Failure(blocker) }
-        guard let version = try latest(), newer(version, than: Log.number) else { return nil }
+        guard let version = try latest(stopper: stopper), newer(version, than: Log.number) else { return nil }
+        try stopper?.check()
         Log.write(say("update: version \(version) found, downloading", "güncelleme: \(version) sürümü bulundu, indiriliyor"))
-        let app = try stage(version, paths: paths)
+        let app = try stage(version, paths: paths, stopper: stopper)
         Log.write(say("update: \(version) downloaded and verified", "güncelleme: \(version) indirildi ve doğrulandı"))
         return Staged(version: version, app: app)
     }
@@ -68,7 +70,7 @@ enum Updater {
         paths.state.appendingPathComponent("update", isDirectory: true)
     }
 
-    private static func stage(_ version: String, paths: AppPaths) throws -> URL {
+    private static func stage(_ version: String, paths: AppPaths, stopper: Stopper?) throws -> URL {
         let files = FileManager.default
         let work = folder(paths).appendingPathComponent(version, isDirectory: true)
         try? files.removeItem(at: work)
@@ -76,19 +78,20 @@ enum Updater {
         let image = work.appendingPathComponent("Claude-Git-Sync-\(version).dmg")
         let source = ProcessInfo.processInfo.environment["CGS_UPDATE_URL"].flatMap { $0.isEmpty ? nil : $0 }
             ?? "https://github.com/\(repository)/releases/download/v\(version)/Claude-Git-Sync-\(version).dmg"
-        try Shell.run("/usr/bin/curl", ["-fsSL", "--max-time", "900", "-o", image.path, source], timeout: 960)
+        try Shell.run("/usr/bin/curl", ["-fsSL", "--max-time", "900", "-o", image.path, source], timeout: 960, stopper: stopper)
         let mount = work.appendingPathComponent("mount", isDirectory: true)
         try files.createDirectory(at: mount, withIntermediateDirectories: true)
         try Shell.run("/usr/bin/hdiutil", ["attach", "-quiet", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount.path, image.path], timeout: 120)
         let staged = work.appendingPathComponent(appName)
         do {
-            try Shell.run("/usr/bin/ditto", [mount.appendingPathComponent(appName).path, staged.path], timeout: 300)
+            try Shell.run("/usr/bin/ditto", [mount.appendingPathComponent(appName).path, staged.path], timeout: 300, stopper: stopper)
         } catch {
             _ = try? Shell.run("/usr/bin/hdiutil", ["detach", "-quiet", "-force", mount.path], check: false, timeout: 60)
             throw error
         }
         _ = try? Shell.run("/usr/bin/hdiutil", ["detach", "-quiet", "-force", mount.path], check: false, timeout: 60)
         try? files.removeItem(at: image)
+        try stopper?.check()
         try verify(staged, version: version)
         return staged
     }
